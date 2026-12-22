@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 
 from app.composer import compose_song
-from app.export import SOUNDS, save_song
+from app.export import SOUNDS, WRITERS, save_song
 from app.notes import SEMITONES
 from app.styles import STYLES
 from app.synth import OUTPUT_DIR
@@ -23,10 +23,13 @@ def main(args: list | None = None):
     parser.add_argument("--tempo", type=int, help="beats per minute, set by the style by default")
     parser.add_argument("--seconds", type=int, help="approximate length of a full piece, instead of a short loop")
     parser.add_argument("--seed", type=int, help="repeat a song by giving the same seed and options")
-    parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "song.wav")
+    parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "song.wav",
+                        help=".wav for the song, .mid for its notes, or .zip for a WAV file of each instrument")
     options = vars(parser.parse_args(args))
     output, sound = options.pop("output"), options.pop("sound")
 
+    if output.suffix not in WRITERS:
+        parser.error(f"--output must end in {', '.join(WRITERS)}")
     try:
         song = compose_song(**options)
     except ValueError as error:

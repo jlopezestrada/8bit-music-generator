@@ -174,8 +174,10 @@ function showSong(params, song, score) {
   $("song-details").textContent =
     `${soundTitle(song.sound)} sound, ${song.tempo} BPM, ${clock(song.seconds)}, seed ${song.seed}`;
   document.title = `${name} – 8-bit music generator`;
-  $("download").href = song.wav_url;
-  $("download").download = `${song.style}-${song.seed}-${song.sound}.wav`;
+  for (const [id, url] of [["wav", song.wav_url], ["midi", song.midi_url], ["tracks", song.tracks_url]]) {
+    $(id).href = url;
+    $(id).download = `${song.style}-${song.seed}-${song.sound}${url.slice(url.lastIndexOf("."))}`;
+  }
   $("seek").max = player.duration;
   $("roll").hidden = $("player").hidden = false;
   $("keep-field").hidden = false;

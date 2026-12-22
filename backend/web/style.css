@@ -106,7 +106,6 @@ button { cursor: pointer; }
   font-weight: 700;
 }
 .time { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
 .action {
   padding: 8px 14px;
   border: 1px solid var(--screen-muted);
@@ -116,6 +115,11 @@ button { cursor: pointer; }
   text-decoration: none;
 }
 .action:hover { background: var(--screen-line); }
+.transport .action { margin-left: auto; }
+
+.downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.downloads b, .downloads small { display: block; }
+.downloads small { color: var(--screen-muted); font-size: 0.8125rem; }
 
 .legend {
   display: flex;
@@ -213,7 +217,9 @@ summary { cursor: pointer; width: fit-content; }
   .styles { grid-template-columns: repeat(2, 1fr); }
   .sounds, .lengths, .fields { grid-template-columns: 1fr; }
   #roll { height: 200px; }
-  .actions { margin-left: 0; }
+  .transport .action { margin-left: 0; }
+  .downloads { grid-template-columns: 1fr; gap: 8px; }
+  .downloads .action { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
   .make { width: 100%; }
   .slider { flex-direction: column; align-items: stretch; gap: 6px; }
   .slider span { flex: none; }

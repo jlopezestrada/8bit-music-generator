@@ -126,6 +126,8 @@ class _Studio:
         ducking = self._ducking(section, len(mix))
 
         for track, instrument in INSTRUMENTS.items():
+            if track not in section.tracks:
+                continue
             sound = np.zeros_like(mix)
             for start, pitch, samples in section.timeline(track, self.samples_per_beat):
                 wave = self._note(instrument, pitch, samples)
@@ -137,6 +139,8 @@ class _Studio:
             reverb += instrument.reverb * sound
 
         for drum, wave in self.drums.items():
+            if drum not in section.tracks:
+                continue
             sound = np.zeros_like(mix)
             for start, _, _ in section.timeline(drum, self.samples_per_beat):
                 sound[start:start + len(wave)] += DRUM_VOLUMES[drum] * wave

@@ -1,8 +1,10 @@
 import io
 import uuid
+from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
+from mido import MidiFile
 from scipy.io import wavfile
 
 from api import app
@@ -67,11 +69,12 @@ def test_generate_accepts_limits(client, params):
     """
     assert client.post("/generate", json=params).status_code == 200
 
-def test_download_unknown_song(client):
+@pytest.mark.parametrize("extension", ["wav", "json", "mid", "zip"])
+def test_download_unknown_song(client, extension):
     """
     Test that a song that does not exist returns 404.
     """
-    assert client.get(f"/songs/{uuid.uuid4()}.wav").status_code == 404
+    assert client.get(f"/songs/{uuid.uuid4()}.{extension}").status_code == 404
 
 def test_download_only_accepts_song_ids(client):
     """
@@ -106,10 +109,27 @@ def test_create_song_in_the_modern_sound(client):
     classic = client.post("/songs", json=params).json()
     modern = client.post("/songs", json={**params, "sound": "modern"}).json()
     assert (classic["sound"], modern["sound"]) == ("8bit", "modern")
-    assert client.get(classic["score_url"]).json() == client.get(modern["score_url"]).json()
+    scores = [client.get(song["score_url"]).json() for song in (classic, modern)]
+    assert scores[0]["sections"] == scores[1]["sections"]
 
     _, samples = wavfile.read(io.BytesIO(client.get(modern["wav_url"]).content))
     assert samples.shape[1] == 2
+
+def test_download_midi_and_tracks(client, tmp_path):
+    """
+    Test that the notes and the instruments of a song can be downloaded, and that no copy is kept.
+    """
+    song = client.post("/songs", json={"style": "battle", "sound": "console", "seed": 7}).json()
+    saved = set(tmp_path.iterdir())
+
+    midi = client.get(song["midi_url"])
+    assert midi.headers["content-type"] == "audio/midi"
+    assert MidiFile(file=io.BytesIO(midi.content)).length == pytest.approx(song["seconds"], abs=0.01)
+
+    tracks = client.get(song["tracks_url"])
+    assert tracks.headers["content-type"] == "application/zip"
+    assert ZipFile(io.BytesIO(tracks.content)).namelist() == ["lead.wav", "harmony.wav", "bass.wav", "drums.wav"]
+    assert set(tmp_path.iterdir()) == saved
 
 def test_create_song_uses_defaults(client):
     """

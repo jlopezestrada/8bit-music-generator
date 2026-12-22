@@ -1,7 +1,16 @@
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass, replace
 
 BEATS_PER_BAR = 4
+
+# The instruments of a song and the tracks that each one plays.
+PARTS = {
+    "lead": ("lead",),
+    "harmony": ("harmony",),
+    "bass": ("bass",),
+    "pads": ("pad_1", "pad_2", "pad_3"),
+    "drums": ("kick", "snare", "hat"),
+}
 
 @dataclass(frozen=True)
 class Note:
@@ -67,3 +76,40 @@ class Song:
     def seconds(self) -> float:
         beats = sum(section.beats for section in self.sections)
         return beats * 60 / self.tempo
+
+    def only(self, tracks: Collection[str]) -> "Song":
+        """
+        Copy the song with only some of its tracks.
+        """
+        return replace(self, sections=[
+            replace(section, tracks={name: section.tracks[name] for name in section.tracks if name in tracks})
+            for section in self.sections
+        ])
+
+    def parts(self) -> dict[str, "Song"]:
+        """
+        Split the song into its instruments, leaving out those that never play.
+        """
+        parts = {name: self.only(tracks) for name, tracks in PARTS.items()}
+        return {name: part for name, part in parts.items() if part._has_notes()}
+
+    def _has_notes(self) -> bool:
+        return any(
+            note.pitch is not None
+            for section in self.sections for notes in section.tracks.values() for note in notes
+        )
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Song":
+        """
+        Rebuild a song that dataclasses.asdict turned into a dictionary.
+        """
+        sections = [
+            Section(
+                name=section["name"],
+                chords=section["chords"],
+                tracks={name: [Note(**note) for note in notes] for name, notes in section["tracks"].items()},
+            )
+            for section in data["sections"]
+        ]
+        return cls(**{**data, "sections": sections})

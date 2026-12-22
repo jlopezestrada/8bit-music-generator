@@ -1,12 +1,18 @@
+import shutil
 import wave
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryFile
+from typing import BinaryIO
+from zipfile import ZipFile
 
 import numpy as np
 
 from app.console import VOLUMES as CONSOLE_TRACKS
 from app.console import render_console
+from app.midi import song_to_midi
 from app.modern import DRUM_VOLUMES, INSTRUMENTS, render_modern
 from app.song import Song
 from app.synth import SAMPLE_RATE, TRACK_VOLUMES, render_8bit
@@ -26,20 +32,68 @@ SOUNDS = {
     "modern": Sound("Soft instruments, pads and reverb", (*INSTRUMENTS, *DRUM_VOLUMES), render_modern),
 }
 
+def write_wav(song: Song, file: BinaryIO, sound: str):
+    """
+    Write a song as 16-bit WAV, one section at a time to use little memory.
+
+    Args:
+        song (Song): Song to write.
+        file (BinaryIO): Open file to write to.
+        sound (str): Name of the sound, one of SOUNDS.
+    """
+    with wave.open(file, "wb") as output:
+        for i, samples in enumerate(SOUNDS[sound].render(song)):
+            if i == 0:
+                output.setnchannels(samples.shape[1])
+                output.setsampwidth(2)
+                output.setframerate(SAMPLE_RATE)
+            output.writeframes((samples * np.iinfo(np.int16).max).astype("<i2").tobytes())
+
+def write_midi(song: Song, file: BinaryIO, sound: str):
+    """
+    Write the notes that a sound plays as MIDI.
+
+    Args:
+        song (Song): Song to write.
+        file (BinaryIO): Open file to write to.
+        sound (str): Name of the sound, one of SOUNDS.
+    """
+    song_to_midi(song.only(SOUNDS[sound].tracks)).save(file=file)
+
+def write_tracks(song: Song, file: BinaryIO, sound: str):
+    """
+    Write a ZIP with a WAV file for each instrument. They all have the same length,
+    so they stay together when they play at once.
+
+    Args:
+        song (Song): Song to write.
+        file (BinaryIO): Open file to write to.
+        sound (str): Name of the sound, one of SOUNDS.
+    """
+    def render(part: Song) -> BinaryIO:
+        track = TemporaryFile()
+        write_wav(part, track, sound)
+        track.seek(0)
+        return track
+
+    parts = song.only(SOUNDS[sound].tracks).parts()
+    with ThreadPoolExecutor() as pool, ZipFile(file, "w") as archive:
+        for name, track in zip(parts, pool.map(render, parts.values())):
+            with track, archive.open(f"{name}.wav", "w") as entry:
+                shutil.copyfileobj(track, entry)
+
+WRITERS = {".wav": write_wav, ".mid": write_midi, ".zip": write_tracks}
+
 def save_song(song: Song, path: Path, sound: str = "8bit"):
     """
-    Save a song to a 16-bit WAV file, one section at a time to use little memory.
+    Save a song. The end of the file name chooses what to save: .wav for the song,
+    .mid for its notes, or .zip for a WAV file of each instrument.
 
     Args:
         song (Song): Song to save.
-        path (Path): File to save.
+        path (Path): File to save, which ends like one of WRITERS.
         sound (str): Name of the sound, one of SOUNDS.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as file:
-        for i, samples in enumerate(SOUNDS[sound].render(song)):
-            if i == 0:
-                file.setnchannels(samples.shape[1])
-                file.setsampwidth(2)
-                file.setframerate(SAMPLE_RATE)
-            file.writeframes((samples * np.iinfo(np.int16).max).astype("<i2").tobytes())
+    with path.open("wb") as file:
+        WRITERS[path.suffix](song, file, sound)
