@@ -1,16 +1,22 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from api_models import MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
-from app.composer import compose_song
-from app.export import save_song
+from app.composer import MAX_SECONDS, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO, compose_song
+from app.export import SOUNDS, save_song
 from app.generator import generate_melody
+from app.notes import SEMITONES
 from app.storage import delete_old_songs, score_path, song_path
+from app.styles import STYLES
 from app.synth import save_melody
+from app.theory import SCALES
 from dataclasses import asdict
 from pathlib import Path
 import json
 import uvicorn
 import uuid
+
+WEB_DIR = Path(__file__).parent / "web"
 
 app = FastAPI()
 
@@ -40,6 +46,23 @@ def generate_song(params: MelodyRequest):
         notes=melody,
         wav_url=f"/songs/{song_id}.wav"
     )
+
+@app.get("/options")
+def list_options():
+    """
+    List the options of POST /songs, so that a web page can show them.
+
+    Returns:
+        dict: The styles, sounds, keys and scales, and the lowest and highest tempo and seconds.
+    """
+    return {
+        "styles": {name: {"description": style.description, "tempo": style.tempo} for name, style in STYLES.items()},
+        "sounds": {name: {"description": sound.description, "tracks": sound.tracks} for name, sound in SOUNDS.items()},
+        "keys": SEMITONES,
+        "scales": list(SCALES),
+        "tempo": [MIN_TEMPO, MAX_TEMPO],
+        "seconds": [MIN_SECONDS, MAX_SECONDS],
+    }
 
 @app.post("/songs", response_model=SongResponse)
 def create_song(params: SongRequest):
@@ -113,6 +136,9 @@ def _file_response(path: Path, media_type: str) -> FileResponse:
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Song not found")
     return FileResponse(path, media_type=media_type)
+
+# The web player. It comes last so that it does not hide the endpoints above.
+app.mount("/", StaticFiles(directory=WEB_DIR, html=True))
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>8-bit music generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23c9372c' d='M3 0h4v2H4v4H3z'/><path fill='%2322242b' d='M1 5h3v3H1z'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>8-bit music generator</h1>
+    <a href="/docs">API</a>
+  </header>
+
+  <main>
+    <section id="screen" class="screen" aria-label="Player">
+      <div class="title">
+        <h2 id="song-title">No song yet</h2>
+        <p id="song-details">Pick a style and make one.</p>
+      </div>
+      <canvas id="roll" role="img" aria-label="Notes of the song" hidden></canvas>
+      <div id="player" hidden>
+        <div id="sections" class="sections" aria-hidden="true"></div>
+        <input id="seek" type="range" min="0" step="0.1" value="0" aria-label="Position in the song">
+        <div class="transport">
+          <button id="play" type="button" class="play">Play</button>
+          <output id="time" class="time">0:00 / 0:00</output>
+          <label class="check"><input id="loop" type="checkbox" checked> Loop</label>
+          <span class="actions">
+            <a id="download" class="action" download>Download WAV</a>
+            <button id="share" type="button" class="action">Copy link</button>
+          </span>
+        </div>
+        <ul id="legend" class="legend" aria-label="Instruments"></ul>
+      </div>
+    </section>
+
+    <form id="form">
+      <fieldset>
+        <legend>Style</legend>
+        <div id="styles" class="choices styles"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sound</legend>
+        <div id="sounds" class="choices sounds"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Length</legend>
+        <div class="choices lengths">
+          <label class="choice"><input type="radio" name="length" value="loop" checked><span><b>Short loop</b><small>16 bars that repeat without a gap</small></span></label>
+          <label class="choice"><input type="radio" name="length" value="full"><span><b>Full piece</b><small>Intro, returning theme, episodes and ending</small></span></label>
+        </div>
+        <label id="seconds-field" class="slider" hidden>
+          <span>About <output id="seconds-text"></output></span>
+          <input id="seconds" type="range" step="10" value="120">
+        </label>
+      </fieldset>
+
+      <details>
+        <summary>More options</summary>
+        <div class="fields">
+          <label>Key <select id="key"><option value="">Surprise me</option></select></label>
+          <label>Scale <select id="scale"><option value="">From the style</option></select></label>
+          <label>Tempo (BPM) <input id="tempo" type="number" inputmode="numeric" placeholder="From the style"></label>
+        </div>
+      </details>
+
+      <div class="submit">
+        <button id="make" type="submit" class="make">Make a song</button>
+        <label id="keep-field" class="check" hidden><input id="keep" type="checkbox"> Keep this melody and only change the key, tempo or length</label>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+
+    <section id="recent" class="recent" hidden>
+      <h2>Songs from this visit</h2>
+      <ul id="recent-list"></ul>
+    </section>
+  </main>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
