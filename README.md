@@ -1,5 +1,29 @@
 # 8bit-music-generator
-Python-based 8-bit music generator.
+Python-based 8-bit music generator. It composes quick tunes, and longer pieces for games or ambient music.
+
+## Make a song
+
+```bash
+cd backend
+pip install -r requirements.txt
+
+python main.py                                  # a quick adventure loop
+python main.py --style battle --key E --seed 7  # the same battle loop every time
+python main.py --style ambient --seconds 300    # a full piece of about 5 minutes
+```
+
+The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to choose another file.
+
+| Option | Default | Allowed |
+| --- | --- | --- |
+| `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient` |
+| `key` | random | `C`, `C#`, `D` ... `B` |
+| `scale` | set by the style | `major`, `minor`, `major_pentatonic`, `minor_pentatonic` |
+| `tempo` | set by the style | 40 to 240 beats per minute |
+| `seconds` | a 16-bar loop | 30 to 600, approximate |
+| `seed` | random | 0 to 2147483647 |
+
+The same seed and options always give the same song. Changing only the key or the tempo of a loop keeps its melody.
 
 ## Run the API
 
@@ -10,39 +34,39 @@ docker build -t 8bit-music-generator backend
 docker run -p 8000:8000 8bit-music-generator
 ```
 
-Or with Python 3.13:
+Or with Python 3.13, from the `backend` folder:
 
 ```bash
-cd backend
-pip install -r requirements.txt
 python api.py
 ```
 
-Generate a song, then download it from the `wav_url` in the response:
+Create a song with the options above, then download it from the URLs in the response:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/generate \
+curl -X POST http://127.0.0.1:8000/songs \
   -H "Content-Type: application/json" \
-  -d '{"length": 50, "start_octave": 3, "end_octave": 5}'
+  -d '{"style": "ambient", "seconds": 120}'
 
 curl -o song.wav http://127.0.0.1:8000/songs/<song_id>.wav
+curl -o song.json http://127.0.0.1:8000/songs/<song_id>.json
 ```
 
-| Parameter | Default | Allowed |
-| --- | --- | --- |
-| `length` (notes) | 50 | 1 to 500 |
-| `start_octave` | 3 | 0 to 8 |
-| `end_octave` | 5 | 0 to 8, not below `start_octave` |
+The JSON file holds every note of the song. `POST /generate` still makes a melody of random notes.
 
 Songs are saved in `backend/generated_melodies/songs`. When they take more than 500 MB, the oldest are deleted.
 
 The interactive documentation is at http://127.0.0.1:8000/docs.
 
-## Run from the command line
+## How a song is made
 
-`python main.py` saves a melody of 25 notes to `backend/generated_melodies/melody.wav`.
+1. `app/composer.py` writes the song: a key, chords, a theme that returns, and contrasting parts. `app/styles.py` sets the character of each style and `app/theory.py` holds the scales and chords.
+2. `app/synth.py` turns the lead, harmony and bass tracks into sound.
 
-Playing a melody through the speakers with `app/player.py` also needs the PortAudio system library (`libportaudio2` on Debian and Ubuntu).
+To add a style, add an entry to `STYLES` in `app/styles.py`.
+
+## Play through the speakers
+
+`app/player.py` plays melodies directly. It needs the PortAudio system library (`libportaudio2` on Debian and Ubuntu).
 
 ## Run the tests
 

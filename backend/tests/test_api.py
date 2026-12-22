@@ -79,3 +79,52 @@ def test_download_only_accepts_song_ids(client):
     """
     assert client.get("/songs/melody.wav").status_code == 422
     assert client.get("/songs/..%2F..%2Fapi.py").status_code == 404
+
+def test_create_song(client):
+    """
+    Test that a composed song and its notes can be downloaded.
+    """
+    params = {"style": "battle", "key": "E", "tempo": 160, "seed": 7}
+    song = client.post("/songs", json=params).json()
+    assert {name: song[name] for name in params} == params
+    assert song["scale"] == "minor"
+
+    rate, samples = wavfile.read(io.BytesIO(client.get(song["wav_url"]).content))
+    assert len(samples) / rate == pytest.approx(song["seconds"], abs=0.01)
+
+    score = client.get(song["score_url"])
+    assert score.headers["content-type"] == "application/json"
+    sections = score.json()["sections"]
+    assert [section["chords"] for section in sections] == [section["chords"] for section in song["sections"]]
+    assert set(sections[0]["tracks"]) == {"lead", "harmony", "bass"}
+
+def test_create_song_uses_defaults(client):
+    """
+    Test that an empty request returns a song that its seed can repeat.
+    """
+    song = client.post("/songs", json={}).json()
+    again = client.post("/songs", json={"seed": song["seed"]}).json()
+    assert client.get(song["wav_url"]).content == client.get(again["wav_url"]).content
+
+@pytest.mark.parametrize("params", [
+    {"style": "polka"},
+    {"key": "H"},
+    {"scale": "blues"},
+    {"tempo": 0},
+    {"seconds": 5},
+    {"seconds": 3600},
+    {"seed": -1},
+])
+def test_create_song_rejects_invalid_params(client, tmp_path, params):
+    """
+    Test that invalid options return a 422 error and save nothing.
+    """
+    assert client.post("/songs", json=params).status_code == 422
+    assert not list(tmp_path.iterdir())
+
+def test_melody_has_no_score(client):
+    """
+    Test that asking for the notes file of a random melody returns 404.
+    """
+    song = client.post("/generate", json={"length": 1}).json()
+    assert client.get(f"/songs/{song['song_id']}.json").status_code == 404
