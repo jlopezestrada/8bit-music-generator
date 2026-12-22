@@ -10,7 +10,7 @@ from app import synth
 from app.composer import compose_song
 from app.song import Note, Section
 from app.synth import (
-    SAMPLE_RATE, TRACK_VOLUMES, generate_wave, render_melody, render_section, save_melody, save_song
+    SAMPLE_RATE, TRACK_VOLUMES, generate_wave, render_8bit, render_melody, render_section, save_melody
 )
 
 def test_generate_wave_length_and_volume():
@@ -86,18 +86,18 @@ def test_track_volumes_cannot_distort():
     """
     assert sum(TRACK_VOLUMES.values()) <= 1
 
-def test_save_song(tmp_path):
+def test_8bit_sound_only_plays_its_own_tracks():
     """
-    Test that a song is saved as a 16-bit file as long as its sections.
+    Test that pads and drums do not change the pure 8-bit sound.
     """
-    song = compose_song("ambient", seconds=60, seed=3)
-    save_song(song, tmp_path / "output" / "song.wav")
+    song = compose_song("battle", seed=7)
+    assert "kick" in song.sections[0].tracks
+    with_extras = list(render_8bit(song))
 
-    rate, samples = wavfile.read(tmp_path / "output" / "song.wav")
-    assert rate == SAMPLE_RATE
-    assert samples.dtype == np.int16
-    assert len(samples) / rate == pytest.approx(song.seconds, abs=0.01)
-    assert np.abs(samples).max() > 5000
+    for section in song.sections:
+        section.tracks = {track: section.tracks[track] for track in TRACK_VOLUMES}
+    for expected, samples in zip(with_extras, render_8bit(song), strict=True):
+        assert np.array_equal(expected, samples)
 
 @pytest.mark.parametrize("module", ["api", "main"])
 def test_no_sound_card_needed(module):

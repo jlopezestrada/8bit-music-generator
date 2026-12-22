@@ -2,9 +2,10 @@ import argparse
 from pathlib import Path
 
 from app.composer import compose_song
+from app.export import SOUNDS, save_song
 from app.notes import SEMITONES
 from app.styles import STYLES
-from app.synth import OUTPUT_DIR, save_song
+from app.synth import OUTPUT_DIR
 from app.theory import SCALES
 
 def main(args: list | None = None):
@@ -16,6 +17,7 @@ def main(args: list | None = None):
     """
     parser = argparse.ArgumentParser(description="8-Bit Music Generator")
     parser.add_argument("--style", choices=STYLES, default="adventure")
+    parser.add_argument("--sound", choices=SOUNDS, default="8bit")
     parser.add_argument("--key", choices=SEMITONES, help="random by default")
     parser.add_argument("--scale", choices=SCALES, help="the style's own by default")
     parser.add_argument("--tempo", type=int, help="beats per minute, set by the style by default")
@@ -23,15 +25,16 @@ def main(args: list | None = None):
     parser.add_argument("--seed", type=int, help="repeat a song by giving the same seed and options")
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "song.wav")
     options = vars(parser.parse_args(args))
-    output = options.pop("output")
+    output, sound = options.pop("output"), options.pop("sound")
 
     try:
         song = compose_song(**options)
     except ValueError as error:
         parser.error(str(error))
-    save_song(song, output)
+    save_song(song, output, sound)
 
     print(f"{song.style} in {song.key} {song.scale}, {song.tempo} BPM, {song.seconds:.0f} seconds, seed {song.seed}")
+    print(f"Sound: {sound}")
     for section in song.sections:
         print(f" - {section.name}: {' '.join(section.chords)}")
     print(f"Saved to {output}")

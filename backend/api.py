@@ -2,9 +2,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from api_models import MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
 from app.composer import compose_song
+from app.export import save_song
 from app.generator import generate_melody
 from app.storage import delete_old_songs, score_path, song_path
-from app.synth import save_melody, save_song
+from app.synth import save_melody
 from dataclasses import asdict
 from pathlib import Path
 import json
@@ -43,7 +44,7 @@ def generate_song(params: MelodyRequest):
 @app.post("/songs", response_model=SongResponse)
 def create_song(params: SongRequest):
     """
-    Compose a song with a melody, harmony and bass.
+    Compose a song, in a pure 8-bit or a modern sound.
 
     Args:
         params (SongRequest): Style and options of the song.
@@ -51,15 +52,16 @@ def create_song(params: SongRequest):
     Returns:
         SongResponse: The settings and chords of the song, and the URLs of its files.
     """
-    song = compose_song(**params.model_dump())
+    song = compose_song(**params.model_dump(exclude={"sound"}))
     song_id = uuid.uuid4()
 
-    save_song(song, song_path(song_id))
+    save_song(song, song_path(song_id), params.sound)
     score_path(song_id).write_text(json.dumps(asdict(song)))
     delete_old_songs()
 
     return SongResponse(
         song_id=str(song_id),
+        sound=params.sound,
         style=song.style,
         key=song.key,
         scale=song.scale,

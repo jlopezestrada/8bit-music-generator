@@ -10,6 +10,7 @@ pip install -r requirements.txt
 python main.py                                  # a quick adventure loop
 python main.py --style battle --key E --seed 7  # the same battle loop every time
 python main.py --style ambient --seconds 300    # a full piece of about 5 minutes
+python main.py --style calm --sound modern      # a softer sound, with pads and drums
 ```
 
 The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to choose another file.
@@ -17,6 +18,7 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 | Option | Default | Allowed |
 | --- | --- | --- |
 | `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient` |
+| `sound` | `8bit` | `8bit`, `modern` |
 | `key` | random | `C`, `C#`, `D` ... `B` |
 | `scale` | set by the style | `major`, `minor`, `major_pentatonic`, `minor_pentatonic` |
 | `tempo` | set by the style | 40 to 240 beats per minute |
@@ -24,6 +26,11 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 | `seed` | random | 0 to 2147483647 |
 
 The same seed and options always give the same song. Changing only the key or the tempo of a loop keeps its melody.
+
+There are two sounds, and any song can be made in both:
+
+- `8bit` plays the lead, harmony and bass as plain square waves, in mono.
+- `modern` uses softer instruments and adds pads, drums, echo and reverb, in stereo.
 
 ## Run the API
 
@@ -60,9 +67,10 @@ The interactive documentation is at http://127.0.0.1:8000/docs.
 ## How a song is made
 
 1. `app/composer.py` writes the song: a key, chords, a theme that returns, and contrasting parts. `app/styles.py` sets the character of each style and `app/theory.py` holds the scales and chords.
-2. `app/synth.py` turns the lead, harmony and bass tracks into sound.
+2. `app/synth.py` plays it with the 8-bit sound, or `app/modern.py` with the modern one.
+3. `app/export.py` saves the WAV file.
 
-To add a style, add an entry to `STYLES` in `app/styles.py`.
+To add a style, add an entry to `STYLES` in `app/styles.py`. To change the modern instruments, edit `INSTRUMENTS` in `app/modern.py`.
 
 ## Play through the speakers
 

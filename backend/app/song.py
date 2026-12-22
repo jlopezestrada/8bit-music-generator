@@ -16,6 +16,7 @@ class Section:
     A part of a song, such as its intro or its theme.
 
     Every track lasts exactly as long as the section. There is one chord per bar.
+    A sound can leave out tracks: the 8-bit sound has no pads or drums.
     """
     name: str
     chords: list[str]
@@ -36,6 +37,13 @@ class Song:
     tempo: int
     seed: int
     sections: list[Section]
+
+    @property
+    def is_loop(self) -> bool:
+        """
+        Whether the song is made to start again as soon as it ends.
+        """
+        return self.sections[-1].name != "ending"
 
     @property
     def seconds(self) -> float:
