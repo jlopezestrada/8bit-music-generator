@@ -48,5 +48,7 @@ Playing a melody through the speakers with `app/player.py` also needs the PortAu
 
 ```bash
 cd backend
+pip install -r requirements-dev.txt
 pytest
+ruff check .
 ```
