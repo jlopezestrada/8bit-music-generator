@@ -1,4 +1,4 @@
-import wave as wav
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -68,7 +68,7 @@ def save_melody(melody: list, filename: str | Path = "melody.wav", volume: float
 
 def render_section(section: Section, tempo: int) -> np.ndarray:
     """
-    Mix the tracks of a section into a single wave.
+    Mix the 8-bit tracks of a section into a single wave.
 
     Args:
         section (Section): Section to render.
@@ -79,34 +79,30 @@ def render_section(section: Section, tempo: int) -> np.ndarray:
     """
     samples_per_beat = SAMPLE_RATE * 60 / tempo
     mix = np.zeros(round(section.beats * samples_per_beat), dtype=np.float32)
-    for track, notes in section.tracks.items():
+    for track, volume in TRACK_VOLUMES.items():
         beat = 0
-        for note in notes:
+        for note in section.tracks.get(track, []):
             if note.pitch is not None:
                 start = round(beat * samples_per_beat)
                 duration = note.beats * 60 / tempo
-                wave = generate_wave(note_to_frequency(note.pitch), duration, TRACK_VOLUMES[track])
+                wave = generate_wave(note_to_frequency(note.pitch), duration, volume)
                 wave = _fade(wave)[:len(mix) - start]
                 mix[start:start + len(wave)] += wave
             beat += note.beats
     return mix
 
-def save_song(song: Song, path: Path):
+def render_8bit(song: Song) -> Iterator[np.ndarray]:
     """
-    Save a song to a 16-bit WAV file, one section at a time to use little memory.
+    Render a song with the pure 8-bit sound, one section at a time.
 
     Args:
-        song (Song): Song to save.
-        path (Path): File to save.
+        song (Song): Song to render.
+
+    Yields:
+        np.ndarray: Mono samples from -1 to 1, with shape (samples, 1).
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with wav.open(str(path), "wb") as file:
-        file.setnchannels(1)
-        file.setsampwidth(2)
-        file.setframerate(SAMPLE_RATE)
-        for section in song.sections:
-            samples = render_section(section, song.tempo) * np.iinfo(np.int16).max
-            file.writeframes(samples.astype("<i2").tobytes())
+    for section in song.sections:
+        yield render_section(section, song.tempo)[:, np.newaxis]
 
 def _fade(wave: np.ndarray) -> np.ndarray:
     """

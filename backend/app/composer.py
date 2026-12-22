@@ -17,6 +17,8 @@ BASS_START = 24 # C2
 HARMONY_START = 43 # G3
 LEAD_START = 45 # A3
 
+DRUM_NOTES = {"kick": "C2", "snare": "D2", "hat": "F#2"} # as in the General MIDI drum kit
+
 LEAD_OCTAVES = 2
 STEPS = [-3, -2, -1, -1, -1, 0, 1, 1, 1, 2, 3] # moves of the melody in scale steps, mostly small
 MAX_DRIFT = 4 # scale steps that a bar can move away from its first note
@@ -238,6 +240,8 @@ class _Composer:
                 "lead": melody,
                 "harmony": self._accompaniment(self.style.harmony, HARMONY_START, degrees),
                 "bass": self._accompaniment(self.style.bass, BASS_START, degrees),
+                **self._pads(degrees),
+                **(self._drums(len(degrees)) if lead else {}),
             },
         )
 
@@ -251,7 +255,28 @@ class _Composer:
                 *self._accompaniment(pattern, start, phrase.degrees[:-1]),
                 *self._accompaniment([(0, BEATS_PER_BAR)], start, phrase.degrees[-1:]),
             ]
+        for drum, notes in self._drums(len(phrase.degrees) - 1).items():
+            section.tracks[drum] = [*notes, Note(None, BEATS_PER_BAR)]
         return section
+
+    def _pads(self, degrees: list) -> dict[str, list[Note]]:
+        """
+        Hold the chord of each bar with three voices, kept close to the key note.
+        """
+        pads = {}
+        for voice in range(3):
+            tones = [(chord_tones(self.mode, degree)[voice] + 5) % 12 - 5 for degree in degrees]
+            pads[f"pad_{voice + 1}"] = [Note(self._pitch(HARMONY_START, tone), BEATS_PER_BAR) for tone in tones]
+        return pads
+
+    def _drums(self, bars: int) -> dict[str, list[Note]]:
+        """
+        Repeat the drum rhythms of the style.
+        """
+        return {
+            drum: [Note(DRUM_NOTES[drum] if beats > 0 else None, abs(beats)) for beats in rhythm] * bars
+            for drum, rhythm in self.style.drums.items()
+        }
 
     def _accompaniment(self, pattern: list, start: int, degrees: list | tuple) -> list[Note]:
         """

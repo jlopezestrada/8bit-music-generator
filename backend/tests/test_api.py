@@ -96,7 +96,20 @@ def test_create_song(client):
     assert score.headers["content-type"] == "application/json"
     sections = score.json()["sections"]
     assert [section["chords"] for section in sections] == [section["chords"] for section in song["sections"]]
-    assert set(sections[0]["tracks"]) == {"lead", "harmony", "bass"}
+    assert {"lead", "harmony", "bass"} <= set(sections[0]["tracks"])
+
+def test_create_song_in_the_modern_sound(client):
+    """
+    Test that the same song can be made in stereo with the modern sound.
+    """
+    params = {"style": "victory", "seed": 7}
+    classic = client.post("/songs", json=params).json()
+    modern = client.post("/songs", json={**params, "sound": "modern"}).json()
+    assert (classic["sound"], modern["sound"]) == ("8bit", "modern")
+    assert client.get(classic["score_url"]).json() == client.get(modern["score_url"]).json()
+
+    _, samples = wavfile.read(io.BytesIO(client.get(modern["wav_url"]).content))
+    assert samples.shape[1] == 2
 
 def test_create_song_uses_defaults(client):
     """
@@ -108,6 +121,7 @@ def test_create_song_uses_defaults(client):
 
 @pytest.mark.parametrize("params", [
     {"style": "polka"},
+    {"sound": "16bit"},
     {"key": "H"},
     {"scale": "blues"},
     {"tempo": 0},

@@ -37,7 +37,7 @@ def test_song_stays_in_key(style, scale):
     for seed in SEEDS:
         song = compose_song(style, scale=scale, seconds=60, seed=seed)
         key = SEMITONES.index(song.key)
-        for track in ("lead", "harmony", "bass"):
+        for track in ("lead", "harmony", "bass", "pad_1", "pad_2", "pad_3"):
             allowed = SCALES[scale if track == "lead" else scale_mode(scale)]
             assert {(note - key) % 12 for note in _semitones(_pitches(song, track))} <= set(allowed)
 
@@ -88,6 +88,16 @@ def test_full_piece_length(style, seconds):
     song = compose_song(style, seconds=seconds, seed=1)
     half_section = 4 * 4 * 60 / song.tempo
     assert abs(song.seconds - seconds) <= half_section
+
+def test_drums_follow_the_song():
+    """
+    Test that drums wait for the theme and stop on the last chord, and that ambient has none.
+    """
+    song = compose_song("adventure", seconds=60, seed=1)
+    assert "kick" not in song.sections[0].tracks
+    assert "kick" in song.sections[1].tracks
+    assert song.sections[-1].tracks["kick"][-1].pitch is None
+    assert not any("kick" in section.tracks for section in compose_song("ambient", seed=1).sections)
 
 def test_seed_repeats_the_song():
     """
