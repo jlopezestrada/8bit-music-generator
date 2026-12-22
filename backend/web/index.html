@@ -27,10 +27,12 @@
           <button id="play" type="button" class="play">Play</button>
           <output id="time" class="time">0:00 / 0:00</output>
           <label class="check"><input id="loop" type="checkbox" checked> Loop</label>
-          <span class="actions">
-            <a id="download" class="action" download>Download WAV</a>
-            <button id="share" type="button" class="action">Copy link</button>
-          </span>
+          <button id="share" type="button" class="action">Copy link</button>
+        </div>
+        <div class="downloads">
+          <a id="wav" class="action" download><b>Download WAV</b><small>The whole song</small></a>
+          <a id="midi" class="action" download><b>Download MIDI</b><small>The notes, to edit</small></a>
+          <a id="tracks" class="action" download><b>Download tracks</b><small>One WAV per instrument</small></a>
         </div>
         <ul id="legend" class="legend" aria-label="Instruments"></ul>
       </div>

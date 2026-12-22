@@ -51,6 +51,19 @@ def note_name(index: int) -> str:
     octave, semitone = divmod(index, 12)
     return f"{SEMITONES[semitone]}{octave}"
 
+def note_index(note_str: str) -> int:
+    """
+    Get the position of a note in the chromatic scale. The opposite of note_name.
+
+    Args:
+        note_str (str): Note string.
+
+    Returns:
+        int: Semitones above C0.
+    """
+    note, octave = _parse_note_string(note_str)
+    return SEMITONES.index(note) + 12 * octave
+
 def _parse_note_string(note_str: str) -> tuple:
     """
     Parse a note string to its note and octave.

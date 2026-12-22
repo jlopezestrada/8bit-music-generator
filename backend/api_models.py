@@ -62,3 +62,5 @@ class SongResponse(BaseModel):
     sections: list[SectionSummary]
     wav_url: str
     score_url: str
+    midi_url: str
+    tracks_url: str

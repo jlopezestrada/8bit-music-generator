@@ -1,4 +1,7 @@
+from zipfile import ZipFile
+
 import pytest
+from mido import MidiFile
 from scipy.io import wavfile
 
 from main import main
@@ -14,6 +17,24 @@ def test_main_saves_a_song(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert "battle in E minor" in printed
     assert "seed 7" in printed
+
+def test_main_saves_other_formats(tmp_path):
+    """
+    Test that the end of the file name chooses the format.
+    """
+    main(["--seed", "7", "--output", str(tmp_path / "song.mid")])
+    main(["--seed", "7", "--output", str(tmp_path / "song.zip")])
+    assert len(MidiFile(tmp_path / "song.mid").tracks) == 4
+    assert len(ZipFile(tmp_path / "song.zip").namelist()) == 3
+
+@pytest.mark.parametrize("name", ["song.mp3", "song"])
+def test_main_rejects_unknown_formats(tmp_path, name):
+    """
+    Test that a format that cannot be made stops with an error and saves nothing.
+    """
+    with pytest.raises(SystemExit):
+        main(["--output", str(tmp_path / name)])
+    assert not list(tmp_path.iterdir())
 
 def test_main_rejects_invalid_options(tmp_path):
     """
