@@ -142,3 +142,25 @@ def test_melody_has_no_score(client):
     """
     song = client.post("/generate", json={"length": 1}).json()
     assert client.get(f"/songs/{song['song_id']}.json").status_code == 404
+
+def test_options_can_all_be_used(client):
+    """
+    Test that every style, sound, key and scale in the list makes a song.
+    """
+    options = client.get("/options").json()
+    choices = [("style", options["styles"]), ("sound", options["sounds"]), ("key", options["keys"]), ("scale", options["scales"])]
+    for name, values in choices:
+        for value in values:
+            song = client.post("/songs", json={name: value, "tempo": options["tempo"][1], "seed": 1})
+            assert song.json()[name] == value
+
+def test_web_player_is_served(client):
+    """
+    Test that the page and every file it needs can be loaded, without hiding the API.
+    """
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "8-bit music generator" in page.text
+    for file in ("app.js", "player.js", "roll.js", "style.css"):
+        assert client.get(f"/{file}").status_code == 200
+    assert client.get("/docs").status_code == 200

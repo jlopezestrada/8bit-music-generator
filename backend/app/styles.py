@@ -10,6 +10,7 @@ class Style:
     root, 1 for the third, 2 for the fifth, 3 for the root an octave up, or None
     for a rest. Drums have a rhythm for each of the kick, snare and hat, or none.
     """
+    description: str
     scale: str
     tempo: tuple[int, int]
     rhythms: list[tuple]
@@ -20,6 +21,7 @@ class Style:
 
 STYLES = {
     "adventure": Style(
+        description="Bright and lively",
         scale="major",
         tempo=(112, 138),
         rhythms=[(1, 0.5, 0.5, 1, 1), (1.5, 0.5, 1, 1), (0.5, 0.5, 1, 0.5, 0.5, 1), (1, 1, 0.5, 0.5, 1)],
@@ -29,6 +31,7 @@ STYLES = {
         drums={"kick": (1, -0.5, 0.5, 1, -1), "snare": (-1, 1, -1, 1), "hat": (0.5,) * 8},
     ),
     "battle": Style(
+        description="Fast and tense",
         scale="minor",
         tempo=(150, 176),
         rhythms=[
@@ -43,6 +46,7 @@ STYLES = {
         drums={"kick": (1, 1, 1, 1), "snare": (-1, 1, -1, 1), "hat": (-0.5, 0.5) * 4},
     ),
     "calm": Style(
+        description="Slow and gentle",
         scale="major_pentatonic",
         tempo=(76, 96),
         rhythms=[(2, 1, 1), (1, 1, 2), (1.5, 0.5, 2), (1, 2, 1)],
@@ -52,6 +56,7 @@ STYLES = {
         drums={"kick": (1, -1.5, 1, -0.5), "snare": (-2, 2), "hat": (1, 1, 1, 1)},
     ),
     "victory": Style(
+        description="Bold and triumphant",
         scale="major",
         tempo=(132, 152),
         rhythms=[(0.75, 0.25, 1, 1, 1), (0.5, 0.5, 0.5, 0.5, 2), (1.5, 0.5, 1.5, 0.5), (1, 0.75, 0.25, 2)],
@@ -61,6 +66,7 @@ STYLES = {
         drums={"kick": (1, -1, 1, -1), "snare": (-1, 0.5, 0.5, -1, 0.5, 0.5), "hat": (0.5,) * 8},
     ),
     "ambient": Style(
+        description="Sparse and floating",
         scale="minor_pentatonic",
         tempo=(56, 72),
         rhythms=[(3, -1), (2, 2), (-1, 3), (4,), (-2, 1, 1)],
