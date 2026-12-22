@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 BEATS_PER_BAR = 4
@@ -25,6 +26,23 @@ class Section:
     @property
     def beats(self) -> int:
         return len(self.chords) * BEATS_PER_BAR
+
+    def timeline(self, track: str, samples_per_beat: float) -> Iterator[tuple[int, str, int]]:
+        """
+        List the start, pitch and length of the notes of a track, in samples.
+
+        Args:
+            track (str): Name of the track. If the section does not have it, there are no notes.
+            samples_per_beat (float): Length of a beat.
+
+        Yields:
+            tuple: Start, pitch and length of each note, without the rests.
+        """
+        beat = 0
+        for note in self.tracks.get(track, []):
+            if note.pitch is not None:
+                yield round(beat * samples_per_beat), note.pitch, round(note.beats * samples_per_beat)
+            beat += note.beats
 
 @dataclass
 class Song:
