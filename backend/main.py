@@ -1,5 +1,5 @@
 from app.generator import generate_melody
-from app.player import save_melody
+from app.synth import save_melody
 
 def main():
     """
