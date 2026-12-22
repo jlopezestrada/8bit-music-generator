@@ -10,10 +10,9 @@ import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
 
 from app.notes import note_to_frequency
+from app.oscillator import play_table, wave_table
 from app.song import Section, Song
 from app.synth import SAMPLE_RATE
-
-TABLE_SIZE = 2048
 
 VIBRATO_HZ = 5.5
 VIBRATO_CENTS = 9
@@ -128,8 +127,8 @@ class _Studio:
 
         for track, instrument in INSTRUMENTS.items():
             sound = np.zeros_like(mix)
-            for start, frequency, samples in self._timeline(section, track):
-                wave = self._note(instrument, frequency, samples)
+            for start, pitch, samples in section.timeline(track, self.samples_per_beat):
+                wave = self._note(instrument, pitch, samples)
                 sound[start:start + len(wave)] += wave
             if instrument.ducked:
                 sound *= ducking
@@ -139,7 +138,7 @@ class _Studio:
 
         for drum, wave in self.drums.items():
             sound = np.zeros_like(mix)
-            for start, _, _ in self._timeline(section, drum):
+            for start, _, _ in section.timeline(drum, self.samples_per_beat):
                 sound[start:start + len(wave)] += DRUM_VOLUMES[drum] * wave
             mix += sound
             reverb += DRUM_REVERB[drum] * sound
@@ -154,17 +153,6 @@ class _Studio:
         mix += fftconvolve(reverb, self.reverb, axes=0)[:len(mix)]
         return mix
 
-    def _timeline(self, section: Section, track: str) -> Iterator[tuple[int, float, int]]:
-        """
-        List the start, frequency and length in samples of the notes of a track.
-        """
-        beat = 0
-        for note in section.tracks.get(track, []):
-            if note.pitch is not None:
-                start = round(beat * self.samples_per_beat)
-                yield start, note_to_frequency(note.pitch), round(note.beats * self.samples_per_beat)
-            beat += note.beats
-
     def _ducking(self, section: Section, length: int) -> np.ndarray:
         """
         Get the volume that makes room for each kick, as shape (samples, 1).
@@ -172,17 +160,17 @@ class _Studio:
         volume = np.ones(length, dtype=np.float32)
         time = np.arange(round(6 * DUCKING_SECONDS * SAMPLE_RATE)) / SAMPLE_RATE
         dip = 1 - DUCKING * np.exp(-time / DUCKING_SECONDS)
-        for start, _, _ in self._timeline(section, "kick"):
+        for start, _, _ in section.timeline("kick", self.samples_per_beat):
             volume[start:start + len(dip)] = dip
         return volume[:, np.newaxis]
 
-    def _note(self, instrument: Instrument, frequency: float, samples: int) -> np.ndarray:
+    def _note(self, instrument: Instrument, pitch: str, samples: int) -> np.ndarray:
         """
         Play a note, or reuse it if it was played before.
         """
-        key = (instrument, frequency, samples)
+        key = (instrument, pitch, samples)
         if key not in self.notes:
-            self.notes[key] = _play(instrument, frequency, samples)
+            self.notes[key] = _play(instrument, note_to_frequency(pitch), samples)
         return self.notes[key]
 
 def _play(instrument: Instrument, frequency: float, samples: int) -> np.ndarray:
@@ -197,11 +185,11 @@ def _play(instrument: Instrument, frequency: float, samples: int) -> np.ndarray:
         depth = np.clip((time - VIBRATO_DELAY) / 0.3, 0, 1)
         cents = VIBRATO_CENTS * depth * np.sin(2 * np.pi * VIBRATO_HZ * time)
 
-    table = _wave_table(instrument.wave, instrument.cutoff, frequency)
+    table = _soft_wave(instrument, frequency)
     voices = []
     for detune, phase in [(-instrument.detune, 0), (instrument.detune, 0.25 if instrument.detune else 0)]:
         cycles = phase + np.cumsum(frequency * 2 ** ((cents + detune) / 1200)) / SAMPLE_RATE
-        voices.append(np.interp(cycles % 1, np.linspace(0, 1, TABLE_SIZE + 1), table))
+        voices.append(play_table(table, cycles))
     low, high = voices
 
     volume = instrument.sustain + (1 - instrument.sustain) * np.exp(-time / instrument.decay)
@@ -211,21 +199,17 @@ def _play(instrument: Instrument, frequency: float, samples: int) -> np.ndarray:
     stereo = np.stack([0.7 * low + 0.3 * high, 0.3 * low + 0.7 * high], axis=1)
     return (instrument.volume * volume[:, np.newaxis] * stereo).astype(np.float32)
 
-def _wave_table(wave: str, cutoff: float, frequency: float) -> np.ndarray:
+def _soft_wave(instrument: Instrument, frequency: float) -> np.ndarray:
     """
-    Make one cycle of a wave from its harmonics. Leaving out those that a digital
-    file cannot hold avoids the harsh noise of a raw square wave.
+    Make one cycle of the wave of an instrument, with less of each harmonic above its cutoff.
     """
-    harmonics = np.arange(1, min(TABLE_SIZE // 2, int(SAMPLE_RATE / 2 / frequency)))
-    amplitudes = 1 / harmonics / (1 + (harmonics * frequency / cutoff) ** 2)
-    if wave == "square":
-        amplitudes[harmonics % 2 == 0] = 0
+    def harmonics(numbers):
+        strengths = 1 / numbers / (1 + (numbers * frequency / instrument.cutoff) ** 2)
+        if instrument.wave == "square":
+            strengths[numbers % 2 == 0] = 0
+        return strengths
 
-    spectrum = np.zeros(TABLE_SIZE // 2 + 1, dtype=complex)
-    spectrum[harmonics] = -1j * amplitudes
-    cycle = np.fft.irfft(spectrum)
-    cycle /= np.abs(cycle).max()
-    return np.append(cycle, cycle[0])
+    return wave_table(harmonics, frequency)
 
 def _reverb_response() -> np.ndarray:
     """
