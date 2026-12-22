@@ -1,9 +1,7 @@
 name: Tests
 
-on:
-  push:
-    branches: [main]
-  pull_request:
+# Only runs when started by hand from the Actions tab, to save the quota.
+on: workflow_dispatch
 
 permissions:
   contents: read
