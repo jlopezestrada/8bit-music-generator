@@ -3,12 +3,14 @@ import wave
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryFile
 from typing import BinaryIO
 from zipfile import ZipFile
 
 import numpy as np
+from soundfile import SoundFile
 
 from app.console import VOLUMES as CONSOLE_TRACKS
 from app.console import render_console
@@ -16,6 +18,8 @@ from app.midi import song_to_midi
 from app.modern import DRUM_VOLUMES, INSTRUMENTS, render_modern
 from app.song import Song
 from app.synth import SAMPLE_RATE, TRACK_VOLUMES, render_8bit
+
+COMPRESSION = 0.2 # from 0 for the best quality to 1 for the smallest file
 
 @dataclass(frozen=True)
 class Sound:
@@ -48,6 +52,27 @@ def write_wav(song: Song, file: BinaryIO, sound: str):
                 output.setsampwidth(2)
                 output.setframerate(SAMPLE_RATE)
             output.writeframes((samples * np.iinfo(np.int16).max).astype("<i2").tobytes())
+
+def write_compressed(song: Song, file: BinaryIO, sound: str, audio_format: str):
+    """
+    Write a song in a compressed format, several times smaller than WAV.
+
+    Args:
+        song (Song): Song to write.
+        file (BinaryIO): Open file to write to.
+        sound (str): Name of the sound, one of SOUNDS.
+        audio_format (str): "OGG" or "MP3".
+    """
+    output = None
+    for samples in SOUNDS[sound].render(song):
+        if output is None:
+            output = SoundFile(
+                file, "w", SAMPLE_RATE, samples.shape[1], format=audio_format, compression_level=COMPRESSION
+            )
+        # The OGG encoder can crash with long blocks, so it gets one second at a time.
+        for start in range(0, len(samples), SAMPLE_RATE):
+            output.write(samples[start:start + SAMPLE_RATE])
+    output.close()
 
 def write_midi(song: Song, file: BinaryIO, sound: str):
     """
@@ -82,12 +107,18 @@ def write_tracks(song: Song, file: BinaryIO, sound: str):
             with track, archive.open(f"{name}.wav", "w") as entry:
                 shutil.copyfileobj(track, entry)
 
-WRITERS = {".wav": write_wav, ".mid": write_midi, ".zip": write_tracks}
+WRITERS = {
+    ".wav": write_wav,
+    ".ogg": partial(write_compressed, audio_format="OGG"),
+    ".mp3": partial(write_compressed, audio_format="MP3"),
+    ".mid": write_midi,
+    ".zip": write_tracks,
+}
 
 def save_song(song: Song, path: Path, sound: str = "8bit"):
     """
-    Save a song. The end of the file name chooses what to save: .wav for the song,
-    .mid for its notes, or .zip for a WAV file of each instrument.
+    Save a song. The end of the file name chooses what to save: .wav, .ogg or .mp3 for
+    the song, .mid for its notes, or .zip for a WAV file of each instrument.
 
     Args:
         song (Song): Song to save.

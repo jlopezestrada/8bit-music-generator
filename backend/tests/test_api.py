@@ -3,6 +3,7 @@ import uuid
 from zipfile import ZipFile
 
 import pytest
+import soundfile
 from fastapi.testclient import TestClient
 from mido import MidiFile
 from scipy.io import wavfile
@@ -69,7 +70,7 @@ def test_generate_accepts_limits(client, params):
     """
     assert client.post("/generate", json=params).status_code == 200
 
-@pytest.mark.parametrize("extension", ["wav", "json", "mid", "zip"])
+@pytest.mark.parametrize("extension", ["wav", "json", "ogg", "mp3", "mid", "zip"])
 def test_download_unknown_song(client, extension):
     """
     Test that a song that does not exist returns 404.
@@ -81,6 +82,7 @@ def test_download_only_accepts_song_ids(client):
     Test that the download URL cannot be used to read other files.
     """
     assert client.get("/songs/melody.wav").status_code == 422
+    assert client.get(f"/songs/{uuid.uuid4()}.exe").status_code == 422
     assert client.get("/songs/..%2F..%2Fapi.py").status_code == 404
 
 def test_create_song(client):
@@ -115,12 +117,17 @@ def test_create_song_in_the_modern_sound(client):
     _, samples = wavfile.read(io.BytesIO(client.get(modern["wav_url"]).content))
     assert samples.shape[1] == 2
 
-def test_download_midi_and_tracks(client, tmp_path):
+def test_download_other_formats(client, tmp_path):
     """
-    Test that the notes and the instruments of a song can be downloaded, and that no copy is kept.
+    Test that a song can be downloaded in every format, and that no copy is kept.
     """
     song = client.post("/songs", json={"style": "battle", "sound": "console", "seed": 7}).json()
     saved = set(tmp_path.iterdir())
+
+    for name in ("ogg", "mp3"):
+        audio = client.get(song[f"{name}_url"])
+        assert audio.headers["content-type"] == {"ogg": "audio/ogg", "mp3": "audio/mpeg"}[name]
+        assert soundfile.info(io.BytesIO(audio.content)).duration == pytest.approx(song["seconds"], abs=0.01)
 
     midi = client.get(song["midi_url"])
     assert midi.headers["content-type"] == "audio/midi"

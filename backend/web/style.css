@@ -112,12 +112,14 @@ button { cursor: pointer; }
   border-radius: 4px;
   background: none;
   color: var(--screen-ink);
-  text-decoration: none;
 }
 .action:hover { background: var(--screen-line); }
 .transport .action { margin-left: auto; }
 
-.downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.screen h3 { margin: 18px 0 8px; font: 700 0.875rem var(--mono); }
+.downloads { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.downloads .action { text-align: left; }
+.downloads .action:disabled { opacity: 0.6; cursor: progress; }
 .downloads b, .downloads small { display: block; }
 .downloads small { color: var(--screen-muted); font-size: 0.8125rem; }
 
@@ -218,8 +220,7 @@ summary { cursor: pointer; width: fit-content; }
   .sounds, .lengths, .fields { grid-template-columns: 1fr; }
   #roll { height: 200px; }
   .transport .action { margin-left: 0; }
-  .downloads { grid-template-columns: 1fr; gap: 8px; }
-  .downloads .action { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
+  .downloads { grid-template-columns: repeat(2, 1fr); }
   .make { width: 100%; }
   .slider { flex-direction: column; align-items: stretch; gap: 6px; }
   .slider span { flex: none; }

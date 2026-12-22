@@ -3,7 +3,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from api_models import MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
 from app.composer import MAX_SECONDS, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO, compose_song
-from app.export import SOUNDS, save_song, write_midi, write_tracks
+from app.export import SOUNDS, WRITERS, save_song
 from app.generator import generate_melody
 from app.notes import SEMITONES
 from app.song import Song
@@ -11,16 +11,20 @@ from app.storage import delete_old_songs, score_path, song_path
 from app.styles import STYLES
 from app.synth import save_melody
 from app.theory import SCALES
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryFile
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 import json
+import os
 import uvicorn
 import uuid
 
 WEB_DIR = Path(__file__).parent / "web"
+
+# The formats that are made when someone asks for them, and their media types.
+EXPORTS = {"ogg": "audio/ogg", "mp3": "audio/mpeg", "mid": "audio/midi", "zip": "application/zip"}
 
 app = FastAPI()
 
@@ -98,6 +102,8 @@ def create_song(params: SongRequest):
         sections=[SectionSummary(name=section.name, chords=section.chords) for section in song.sections],
         wav_url=f"/songs/{song_id}.wav",
         score_url=f"/songs/{song_id}.json",
+        ogg_url=f"/songs/{song_id}.ogg",
+        mp3_url=f"/songs/{song_id}.mp3",
         midi_url=f"/songs/{song_id}.mid",
         tracks_url=f"/songs/{song_id}.zip"
     )
@@ -128,43 +134,18 @@ def download_score(song_id: uuid.UUID):
     """
     return _file_response(score_path(song_id), "application/json")
 
-@app.get("/songs/{song_id}.mid", response_class=StreamingResponse)
-def download_midi(song_id: uuid.UUID):
+@app.get("/songs/{song_id}.{extension}", response_class=StreamingResponse)
+def export_song(song_id: uuid.UUID, extension: Literal[*EXPORTS]):
     """
-    Download the notes of a composed song as MIDI, to edit it in other music software.
+    Download a composed song in another format, made from its saved notes each time.
 
     Args:
         song_id (uuid.UUID): ID of the song returned by POST /songs.
+        extension (str): "ogg" or "mp3" for the song, "mid" for its notes as MIDI, or
+            "zip" for a WAV file of each instrument.
 
     Returns:
-        StreamingResponse: The MIDI file.
-    """
-    return _export_response(song_id, write_midi, "audio/midi")
-
-@app.get("/songs/{song_id}.zip", response_class=StreamingResponse)
-def download_tracks(song_id: uuid.UUID):
-    """
-    Download a WAV file for each instrument of a composed song.
-
-    Args:
-        song_id (uuid.UUID): ID of the song returned by POST /songs.
-
-    Returns:
-        StreamingResponse: A ZIP with the WAV files.
-    """
-    return _export_response(song_id, write_tracks, "application/zip")
-
-def _export_response(song_id: uuid.UUID, write: Callable, media_type: str) -> StreamingResponse:
-    """
-    Make a file from the saved notes of a song and send it, without keeping a copy.
-
-    Args:
-        song_id (uuid.UUID): ID of the song.
-        write (Callable): Function of app.export that writes the file.
-        media_type (str): Type of the file.
-
-    Returns:
-        StreamingResponse: The file, or a 404 error if the song does not exist.
+        StreamingResponse: The file.
     """
     try:
         score = json.loads(score_path(song_id).read_text())
@@ -173,10 +154,10 @@ def _export_response(song_id: uuid.UUID, write: Callable, media_type: str) -> St
     sound = score.pop("sound")
 
     file = TemporaryFile() # deleted as soon as it is closed
-    write(Song.from_dict(score), file, sound)
-    size = file.tell()
+    WRITERS[f".{extension}"](Song.from_dict(score), file, sound)
+    size = file.seek(0, os.SEEK_END)
     file.seek(0)
-    return StreamingResponse(_read(file), media_type=media_type, headers={"Content-Length": str(size)})
+    return StreamingResponse(_read(file), media_type=EXPORTS[extension], headers={"Content-Length": str(size)})
 
 def _read(file: BinaryIO) -> Iterator[bytes]:
     """

@@ -27,7 +27,7 @@ def test_main_saves_other_formats(tmp_path):
     assert len(MidiFile(tmp_path / "song.mid").tracks) == 4
     assert len(ZipFile(tmp_path / "song.zip").namelist()) == 3
 
-@pytest.mark.parametrize("name", ["song.mp3", "song"])
+@pytest.mark.parametrize("name", ["song.txt", "song"])
 def test_main_rejects_unknown_formats(tmp_path, name):
     """
     Test that a format that cannot be made stops with an error and saves nothing.
