@@ -1,4 +1,11 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
+
+from app.composer import MAX_SECONDS, MAX_SEED, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO
+from app.notes import SEMITONES
+from app.styles import STYLES
+from app.theory import SCALES
 
 MAX_LENGTH = 500 # notes, about 5 minutes of music on average
 MAX_OCTAVE = 8 # higher octaves go beyond what a 44.1 kHz file can hold
@@ -21,3 +28,34 @@ class MelodyResponse(BaseModel):
     song_id: str
     notes: list
     wav_url: str
+
+class SongRequest(BaseModel):
+    style: Literal[*STYLES] = "adventure"
+    key: Literal[*SEMITONES] | None = Field(default=None, description="Chosen at random by default")
+    scale: Literal[*SCALES] | None = Field(default=None, description="The style's own by default")
+    tempo: int | None = Field(
+        default=None, ge=MIN_TEMPO, le=MAX_TEMPO, description="Beats per minute, set by the style by default"
+    )
+    seconds: int | None = Field(
+        default=None, ge=MIN_SECONDS, le=MAX_SECONDS,
+        description="Approximate length of a full piece. By default, the song is a short loop"
+    )
+    seed: int | None = Field(
+        default=None, ge=0, le=MAX_SEED, description="The same seed and settings always give the same song"
+    )
+
+class SectionSummary(BaseModel):
+    name: str
+    chords: list[str]
+
+class SongResponse(BaseModel):
+    song_id: str
+    style: str
+    key: str
+    scale: str
+    tempo: int
+    seed: int
+    seconds: float
+    sections: list[SectionSummary]
+    wav_url: str
+    score_url: str

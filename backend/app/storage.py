@@ -20,9 +20,21 @@ def song_path(song_id: UUID) -> Path:
     """
     return SONGS_DIR / f"{song_id}.wav"
 
+def score_path(song_id: UUID) -> Path:
+    """
+    Get the path of the JSON file with the notes of a song.
+
+    Args:
+        song_id (UUID): ID of the song.
+
+    Returns:
+        Path: Path of the JSON file, which may not exist.
+    """
+    return song_path(song_id).with_suffix(".json")
+
 def delete_old_songs(max_bytes: int = MAX_STORAGE_BYTES):
     """
-    Delete the oldest songs until the rest fit in the given size.
+    Delete the oldest songs, with their notes, until the rest fit in the given size.
 
     Args:
         max_bytes (int): Maximum total size of the saved songs in bytes.
@@ -40,3 +52,4 @@ def delete_old_songs(max_bytes: int = MAX_STORAGE_BYTES):
         total += size
         if total > max_bytes:
             path.unlink(missing_ok=True)
+            path.with_suffix(".json").unlink(missing_ok=True)

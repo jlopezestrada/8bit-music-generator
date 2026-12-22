@@ -1,0 +1,282 @@
+import random
+from dataclasses import dataclass
+
+from app.notes import SEMITONES, note_name
+from app.song import BEATS_PER_BAR, Note, Section, Song
+from app.styles import STYLES, Style
+from app.theory import CADENCES, PROGRESSIONS, SCALES, chord_name, chord_tones, scale_mode
+
+PHRASE_BARS = 4
+THEME_BARS = 2 * PHRASE_BARS
+MAX_SEED = 2**31 - 1
+MIN_TEMPO, MAX_TEMPO = 40, 240 # beats per minute
+MIN_SECONDS, MAX_SECONDS = 30, 600
+
+# Lowest key note of each track, in semitones above C0.
+BASS_START = 24 # C2
+HARMONY_START = 43 # G3
+LEAD_START = 45 # A3
+
+LEAD_OCTAVES = 2
+STEPS = [-3, -2, -1, -1, -1, 0, 1, 1, 1, 2, 3] # moves of the melody in scale steps, mostly small
+MAX_DRIFT = 4 # scale steps that a bar can move away from its first note
+VARIATION_CHANCE = 0.35
+
+@dataclass
+class _Phrase:
+    """
+    Four bars of music. The lead holds one list of (scale step or None, beats) per bar.
+    """
+    degrees: tuple
+    lead: list
+
+def compose_song(
+    style: str = "adventure",
+    key: str | None = None,
+    scale: str | None = None,
+    tempo: int | None = None,
+    seconds: float | None = None,
+    seed: int | None = None,
+) -> Song:
+    """
+    Compose a song. The same arguments and seed always give the same song.
+
+    Args:
+        style (str): Name of the style, one of STYLES.
+        key (str | None): Key note, such as "C#". Chosen from the seed by default.
+        scale (str | None): Name of the scale, one of SCALES. The style's own by default.
+        tempo (int | None): Beats per minute. Chosen from the style's range by default.
+        seconds (float | None): Approximate length for a full piece with an intro and
+            an ending, at least 16 bars long. By default, the song is a 16-bar loop.
+        seed (int | None): Number that sets every random choice. Random by default.
+
+    Returns:
+        Song: The composed song.
+
+    Raises:
+        ValueError: If the tempo or the length is out of range.
+    """
+    if tempo is not None and not MIN_TEMPO <= tempo <= MAX_TEMPO:
+        raise ValueError(f"tempo must be between {MIN_TEMPO} and {MAX_TEMPO}")
+    if seconds is not None and not MIN_SECONDS <= seconds <= MAX_SECONDS:
+        raise ValueError(f"seconds must be between {MIN_SECONDS} and {MAX_SECONDS}")
+
+    if seed is None:
+        seed = random.randint(0, MAX_SEED)
+    rng = random.Random(seed)
+    preset = STYLES[style]
+
+    # Draw the key and tempo even if they are given, so that changing them keeps the melody.
+    default_key = rng.choice(SEMITONES)
+    default_tempo = rng.randint(*preset.tempo)
+
+    composer = _Composer(rng, preset, key or default_key, scale or preset.scale)
+    tempo = tempo or default_tempo
+    if seconds is None:
+        sections = composer.loop()
+    else:
+        sections = composer.full_piece(bars=seconds * tempo / 60 / BEATS_PER_BAR)
+
+    return Song(
+        style=style,
+        key=composer.key,
+        scale=composer.scale,
+        tempo=tempo,
+        seed=seed,
+        sections=sections,
+    )
+
+class _Composer:
+    """
+    Writes the sections of one song.
+    """
+    def __init__(self, rng: random.Random, style: Style, key: str, scale: str):
+        self.rng = rng
+        self.style = style
+        self.key = key
+        self.scale = scale
+        self.mode = scale_mode(scale)
+        self.scale_size = len(SCALES[scale])
+        self.top_step = LEAD_OCTAVES * self.scale_size
+
+    def loop(self) -> list[Section]:
+        """
+        Write a 16-bar loop: the theme, a contrasting phrase, and the theme again.
+        """
+        opening, closing = self._theme()
+        contrast, _ = self._theme(avoid=opening.degrees)
+        return [
+            self._section("theme", [opening, closing]),
+            self._section("contrast", [contrast]),
+            self._section("theme", [closing]),
+        ]
+
+    def full_piece(self, bars: float) -> list[Section]:
+        """
+        Write a piece of about the given bars. The theme returns, slightly varied,
+        between episodes that are new each time.
+        """
+        theme = self._theme()
+        parts = max(1, round((bars - 2 * PHRASE_BARS) / THEME_BARS))
+
+        sections = [self._section("intro", [theme[0]], lead=False)]
+        for part in range(parts):
+            if part == 0:
+                sections.append(self._section("theme", theme))
+            elif part % 2 == 0:
+                sections.append(self._section("theme", [self._vary(phrase) for phrase in theme]))
+            else:
+                episode = self._theme(avoid=theme[0].degrees)
+                sections.append(self._section(f"episode {part // 2 + 1}", episode))
+        sections.append(self._ending(theme[1]))
+        return sections
+
+    def _theme(self, avoid: tuple | None = None) -> tuple[_Phrase, _Phrase]:
+        """
+        Write two phrases that start alike. The second one comes to rest on the key note.
+        The chords to avoid keep other parts of the song different from the main theme.
+        """
+        degrees = self.rng.choice([chords for chords in PROGRESSIONS[self.mode] if chords != avoid])
+        rhythm, contrast = self.rng.sample(self.style.rhythms, 2)
+        shape, contrast_shape = self._shape(rhythm), self._shape(contrast)
+        start = self.rng.randint(self.scale_size // 2, self.top_step - self.scale_size // 2)
+
+        # The same idea twice, something new, then a longer note to breathe.
+        bars = [
+            self._bar(rhythm, shape, start, degrees[0]),
+            self._bar(rhythm, shape, start, degrees[1]),
+            self._bar(contrast, contrast_shape, start, degrees[2]),
+        ]
+        ending = self.rng.choice(self.style.endings)
+        opening = _Phrase(degrees, [*bars, self._bar(ending, self._shape(ending), start, degrees[3])])
+
+        cadence = degrees[:2] + CADENCES[self.mode]
+        last_bar = self._bar(ending, self._shape(ending), start, cadence[3], end_on_key=True)
+        closing = _Phrase(cadence, [
+            *bars[:2],
+            self._bar(contrast, contrast_shape, start, cadence[2]),
+            last_bar,
+        ])
+        return opening, closing
+
+    def _shape(self, rhythm: tuple) -> list[int]:
+        """
+        Choose how a melody moves, as scale steps away from its first note.
+        """
+        shape = [0]
+        for _ in rhythm[1:]:
+            moves = [move for move in STEPS if abs(shape[-1] + move) <= MAX_DRIFT]
+            shape.append(shape[-1] + self.rng.choice(moves))
+        return shape
+
+    def _bar(self, rhythm: tuple, shape: list, start: int, degree: int, end_on_key: bool = False) -> list:
+        """
+        Fit a melody shape to a chord. Notes on the strong beats land on the chord.
+        """
+        chord = {tone % 12 for tone in chord_tones(self.mode, degree)}
+        bar = []
+        beat = 0
+        for beats, move in zip(rhythm, shape):
+            if beats < 0:
+                bar.append((None, -beats))
+            else:
+                step = min(max(start + move, 0), self.top_step)
+                if beat % 2 == 0:
+                    step = self._nearest_step(step, chord)
+                bar.append((step, beats))
+            beat += abs(beats)
+
+        if end_on_key:
+            last = max(i for i, (step, _) in enumerate(bar) if step is not None)
+            bar[last] = (self._nearest_step(bar[last][0], {0}), bar[last][1])
+        return bar
+
+    def _nearest_step(self, step: int, tones: set) -> int:
+        """
+        Find the closest scale step whose note is one of the given tones.
+        """
+        steps = [s for s in range(self.top_step + 1) if self._semitones(s) % 12 in tones]
+        return min(steps, key=lambda s: abs(s - step))
+
+    def _semitones(self, step: int) -> int:
+        """
+        Convert a scale step to semitones above the key note.
+        """
+        octave, index = divmod(step, self.scale_size)
+        return SCALES[self.scale][index] + 12 * octave
+
+    def _vary(self, phrase: _Phrase) -> _Phrase:
+        """
+        Decorate a phrase by splitting some long notes, so a repeat is not identical.
+        """
+        lead = []
+        for bar in phrase.lead:
+            varied = []
+            for step, beats in bar:
+                if step is not None and beats >= 1 and self.rng.random() < VARIATION_CHANCE:
+                    neighbour = step + 1 if step < self.top_step else step - 1
+                    varied += [(step, beats / 2), (neighbour, beats / 2)]
+                else:
+                    varied.append((step, beats))
+            lead.append(varied)
+        # The very last note stays, so the phrase still ends where it should.
+        return _Phrase(phrase.degrees, [*lead[:-1], phrase.lead[-1]])
+
+    def _section(self, name: str, phrases: list | tuple, lead: bool = True) -> Section:
+        """
+        Turn phrases into a section with its three tracks.
+        """
+        degrees = [degree for phrase in phrases for degree in phrase.degrees]
+        if lead:
+            melody = [self._lead_note(*note) for phrase in phrases for bar in phrase.lead for note in bar]
+        else:
+            melody = [Note(None, len(degrees) * BEATS_PER_BAR)]
+        return Section(
+            name=name,
+            chords=[chord_name(self.key, self.mode, degree) for degree in degrees],
+            tracks={
+                "lead": melody,
+                "harmony": self._accompaniment(self.style.harmony, HARMONY_START, degrees),
+                "bass": self._accompaniment(self.style.bass, BASS_START, degrees),
+            },
+        )
+
+    def _ending(self, phrase: _Phrase) -> Section:
+        """
+        Repeat a phrase and hold its last chord for the whole bar.
+        """
+        section = self._section("ending", [phrase])
+        for track, pattern, start in [("harmony", self.style.harmony, HARMONY_START), ("bass", self.style.bass, BASS_START)]:
+            section.tracks[track] = [
+                *self._accompaniment(pattern, start, phrase.degrees[:-1]),
+                *self._accompaniment([(0, BEATS_PER_BAR)], start, phrase.degrees[-1:]),
+            ]
+        return section
+
+    def _accompaniment(self, pattern: list, start: int, degrees: list | tuple) -> list[Note]:
+        """
+        Play a pattern over the chord of each bar.
+        """
+        notes = []
+        for degree in degrees:
+            root, third, fifth = chord_tones(self.mode, degree)
+            tones = (root, third, fifth, root + 12)
+            if root > 6: # keep the chords close together
+                tones = tuple(tone - 12 for tone in tones)
+            for tone, beats in pattern:
+                pitch = None if tone is None else self._pitch(start, tones[tone])
+                notes.append(Note(pitch, beats))
+        return notes
+
+    def _lead_note(self, step: int | None, beats: float) -> Note:
+        """
+        Convert a scale step of the melody to a note.
+        """
+        return Note(None if step is None else self._pitch(LEAD_START, self._semitones(step)), beats)
+
+    def _pitch(self, start: int, semitones: int) -> str:
+        """
+        Get the note at a distance from the lowest key note of a track.
+        """
+        key_note = start + (SEMITONES.index(self.key) - start) % 12
+        return note_name(key_note + semitones)

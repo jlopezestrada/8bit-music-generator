@@ -1,17 +1,40 @@
-from app.generator import generate_melody
-from app.synth import save_melody
+import argparse
+from pathlib import Path
 
-def main():
+from app.composer import compose_song
+from app.notes import SEMITONES
+from app.styles import STYLES
+from app.synth import OUTPUT_DIR, save_song
+from app.theory import SCALES
+
+def main(args: list | None = None):
     """
-    Main function to generate and save a melody.
+    Compose a song from the command line options and save it.
+
+    Args:
+        args (list | None): Command line arguments. Those of the process by default.
     """
-    print("8-Bit Music Generator")
-    melody = generate_melody(length=25, start_octave=3, end_octave=5)
+    parser = argparse.ArgumentParser(description="8-Bit Music Generator")
+    parser.add_argument("--style", choices=STYLES, default="adventure")
+    parser.add_argument("--key", choices=SEMITONES, help="random by default")
+    parser.add_argument("--scale", choices=SCALES, help="the style's own by default")
+    parser.add_argument("--tempo", type=int, help="beats per minute, set by the style by default")
+    parser.add_argument("--seconds", type=int, help="approximate length of a full piece, instead of a short loop")
+    parser.add_argument("--seed", type=int, help="repeat a song by giving the same seed and options")
+    parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "song.wav")
+    options = vars(parser.parse_args(args))
+    output = options.pop("output")
 
-    for note, duration in melody:
-        print(f" - {note}, duration: {duration}s")
+    try:
+        song = compose_song(**options)
+    except ValueError as error:
+        parser.error(str(error))
+    save_song(song, output)
 
-    save_melody(melody, volume=0.04)
+    print(f"{song.style} in {song.key} {song.scale}, {song.tempo} BPM, {song.seconds:.0f} seconds, seed {song.seed}")
+    for section in song.sections:
+        print(f" - {section.name}: {' '.join(section.chords)}")
+    print(f"Saved to {output}")
 
 if __name__ == "__main__":
     main()

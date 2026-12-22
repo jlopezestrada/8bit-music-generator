@@ -18,9 +18,13 @@ def test_delete_old_songs_keeps_newest(tmp_path, monkeypatch):
     middle = _add_song(tmp_path, "b.wav", size=100, age=20)
     newest = _add_song(tmp_path, "c.wav", size=100, age=10)
 
+    score = oldest.with_suffix(".json")
+    score.write_text("{}")
+
     delete_old_songs(max_bytes=200)
 
     assert not oldest.exists()
+    assert not score.exists()
     assert middle.exists()
     assert newest.exists()
 

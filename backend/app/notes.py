@@ -38,6 +38,19 @@ def note_to_frequency(note_str: str) -> float:
     octave_frequencies = octave_notes_frequency(start_octave=octave, end_octave=octave)
     return octave_frequencies[note_str]
 
+def note_name(index: int) -> str:
+    """
+    Get the name of a note from its position in the chromatic scale.
+
+    Args:
+        index (int): Semitones above C0.
+
+    Returns:
+        str: Name of the note, such as "A4".
+    """
+    octave, semitone = divmod(index, 12)
+    return f"{SEMITONES[semitone]}{octave}"
+
 def _parse_note_string(note_str: str) -> tuple:
     """
     Parse a note string to its note and octave.
