@@ -29,10 +29,13 @@
           <label class="check"><input id="loop" type="checkbox" checked> Loop</label>
           <button id="share" type="button" class="action">Copy link</button>
         </div>
-        <div class="downloads">
-          <a id="wav" class="action" download><b>Download WAV</b><small>The whole song</small></a>
-          <a id="midi" class="action" download><b>Download MIDI</b><small>The notes, to edit</small></a>
-          <a id="tracks" class="action" download><b>Download tracks</b><small>One WAV per instrument</small></a>
+        <h3>Download</h3>
+        <div id="downloads" class="downloads">
+          <button type="button" class="action" value="mp3"><b>MP3</b><small>Small, plays anywhere</small></button>
+          <button type="button" class="action" value="ogg"><b>OGG</b><small>Small, loops in games</small></button>
+          <button type="button" class="action" value="wav"><b>WAV</b><small>Full quality</small></button>
+          <button type="button" class="action" value="mid"><b>MIDI</b><small>The notes, to edit</small></button>
+          <button type="button" class="action" value="zip"><b>Tracks</b><small>A WAV per instrument</small></button>
         </div>
         <ul id="legend" class="legend" aria-label="Instruments"></ul>
       </div>

@@ -3,6 +3,7 @@ from zipfile import ZipFile
 
 import numpy as np
 import pytest
+import soundfile
 from mido import MidiFile
 from scipy.io import wavfile
 
@@ -24,6 +25,24 @@ def test_save_song(tmp_path, sound, channels):
     assert samples.reshape(len(samples), -1).shape[1] == channels
     assert len(samples) / rate == pytest.approx(song.seconds, abs=0.01)
     assert np.abs(samples).max() > 5000
+
+@pytest.mark.parametrize("sound", ["8bit", "modern"])
+@pytest.mark.parametrize("extension, audio_format", [("ogg", "OGG"), ("mp3", "MP3")])
+def test_compressed_song_sounds_like_the_wav(tmp_path, sound, extension, audio_format):
+    """
+    Test that a compressed song is much smaller, but keeps the exact length and nearly the same sound.
+    """
+    song = compose_song("victory", seed=3)
+    small, large = tmp_path / f"song.{extension}", tmp_path / "song.wav"
+    save_song(song, small, sound)
+    save_song(song, large, sound)
+    assert soundfile.info(small).format == audio_format
+    assert small.stat().st_size < large.stat().st_size / 3
+
+    heard, _ = soundfile.read(small)
+    original, _ = soundfile.read(large)
+    assert heard.shape == original.shape # any extra silence would be heard in a loop
+    assert (heard - original).std() < 0.15 * original.std()
 
 @pytest.mark.parametrize("seconds", [None, 60])
 @pytest.mark.parametrize("sound, parts", [

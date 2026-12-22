@@ -37,6 +37,7 @@ async function start() {
   $("seek").addEventListener("input", () => player.seek(Number($("seek").value)));
   $("loop").addEventListener("change", () => player.setLoop($("loop").checked));
   $("share").addEventListener("click", copyLink);
+  for (const button of $("downloads").children) button.addEventListener("click", () => download(button));
   window.addEventListener("hashchange", openLink);
   window.addEventListener("resize", drawFrame);
   if (location.hash.length > 1) openLink();
@@ -141,7 +142,7 @@ async function openLink() {
   showStatus("Making your song…");
   try {
     const song = await request("/songs", { method: "POST", body });
-    const [score, audio] = await Promise.all([request(song.score_url), requestAudio(song.wav_url)]);
+    const [score, audio] = await Promise.all([request(song.score_url), requestFile(song.wav_url)]);
     if (id !== latestRequest) return;
 
     const position = sameSong ? player.time : 0;
@@ -174,10 +175,6 @@ function showSong(params, song, score) {
   $("song-details").textContent =
     `${soundTitle(song.sound)} sound, ${song.tempo} BPM, ${clock(song.seconds)}, seed ${song.seed}`;
   document.title = `${name} – 8-bit music generator`;
-  for (const [id, url] of [["wav", song.wav_url], ["midi", song.midi_url], ["tracks", song.tracks_url]]) {
-    $(id).href = url;
-    $(id).download = `${song.style}-${song.seed}-${song.sound}${url.slice(url.lastIndexOf("."))}`;
-  }
   $("seek").max = player.duration;
   $("roll").hidden = $("player").hidden = false;
   $("keep-field").hidden = false;
@@ -232,6 +229,29 @@ async function copyLink() {
   setTimeout(() => { $("share").textContent = "Copy link"; }, 2500);
 }
 
+// Most files are made on request, which takes a while for a long piece.
+async function download(button) {
+  const { song } = current;
+  const details = button.querySelector("small");
+  const text = details.textContent;
+  details.textContent = "Preparing…";
+  button.disabled = true;
+  try {
+    const file = await requestFile(`/songs/${song.song_id}.${button.value}`);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = `${song.style}-${song.seed}-${song.sound}.${button.value}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    showStatus("");
+  } catch (error) {
+    showError(error);
+  } finally {
+    details.textContent = text;
+    button.disabled = false;
+  }
+}
+
 function update() {
   if (current) {
     $("play").textContent = player.playing ? "Pause" : "Play";
@@ -263,7 +283,7 @@ async function request(url, { method = "GET", body } = {}) {
   return response.json();
 }
 
-async function requestAudio(url) {
+async function requestFile(url) {
   return (await send(url)).blob();
 }
 
@@ -279,7 +299,8 @@ async function send(url, init) {
     const problem = detail[0];
     throw new Error(`The ${problem.loc.at(-1)} is not valid. ${problem.msg}.`);
   }
-  if (!response.ok) throw new Error("The generator could not make this song. Try again.");
+  if (response.status === 404) throw new Error("The generator has deleted this song. Reload the page to make it again.");
+  if (!response.ok) throw new Error("The generator could not make this file. Try again.");
   return response;
 }
 
@@ -291,6 +312,7 @@ function showStatus(text) {
 function showError(error) {
   $("status").classList.add("error");
   $("status").textContent = error.message;
+  $("status").scrollIntoView({ block: "nearest" });
 }
 
 function selected(name) {

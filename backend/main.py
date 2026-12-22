@@ -24,7 +24,7 @@ def main(args: list | None = None):
     parser.add_argument("--seconds", type=int, help="approximate length of a full piece, instead of a short loop")
     parser.add_argument("--seed", type=int, help="repeat a song by giving the same seed and options")
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "song.wav",
-                        help=".wav for the song, .mid for its notes, or .zip for a WAV file of each instrument")
+                        help=".wav, .ogg or .mp3 for the song, .mid for its notes, or .zip for a WAV file of each instrument")
     options = vars(parser.parse_args(args))
     output, sound = options.pop("output"), options.pop("sound")
 
