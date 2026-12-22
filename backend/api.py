@@ -1,10 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from api_models import MelodyRequest, MelodyResponse
 from app.generator import generate_melody
-from app.player import save_melody
+from app.storage import delete_old_songs, song_path
+from app.synth import save_melody
 import uvicorn
 import uuid
-import os
 
 app = FastAPI()
 
@@ -24,15 +25,32 @@ def generate_song(params: MelodyRequest):
         start_octave=params.start_octave,
         end_octave=params.end_octave
     )
-    song_id = str(uuid.uuid4())
+    song_id = uuid.uuid4()
 
-    save_melody(melody=melody, filename=f"{song_id}.wav")
+    save_melody(melody=melody, filename=song_path(song_id))
+    delete_old_songs()
 
     return MelodyResponse(
-        song_id=song_id,
+        song_id=str(song_id),
         notes=melody,
-        wav_url=f"generated_melodies/{song_id}.wav"
+        wav_url=f"/songs/{song_id}.wav"
     )
+
+@app.get("/songs/{song_id}.wav", response_class=FileResponse)
+def download_song(song_id: uuid.UUID):
+    """
+    Download the WAV file of a generated song.
+
+    Args:
+        song_id (uuid.UUID): ID of the song returned by /generate.
+
+    Returns:
+        FileResponse: The WAV file.
+    """
+    path = song_path(song_id)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Song not found")
+    return FileResponse(path, media_type="audio/wav")
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)
