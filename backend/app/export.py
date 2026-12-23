@@ -12,6 +12,8 @@ from zipfile import ZipFile
 
 import numpy as np
 
+from app.arcade import TRACKS as ARCADE_TRACKS
+from app.arcade import render_arcade
 from app.console import VOLUMES as CONSOLE_TRACKS
 from app.console import render_console
 from app.midi import song_to_midi
@@ -33,6 +35,7 @@ class Sound:
 SOUNDS = {
     "8bit": Sound("Pure square waves", tuple(TRACK_VOLUMES), render_8bit),
     "console": Sound("Classic console channels with drums", tuple(CONSOLE_TRACKS), render_console),
+    "arcade": Sound("Console with echo, slides and fast chords", ARCADE_TRACKS, render_arcade),
     "modern": Sound("Soft instruments, pads and reverb", (*INSTRUMENTS, *DRUM_VOLUMES), render_modern),
 }
 
