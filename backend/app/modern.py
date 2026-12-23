@@ -7,7 +7,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.signal import butter, fftconvolve, sosfilt
 
 from app.notes import note_to_frequency
 from app.oscillator import play_table, wave_table
@@ -21,6 +20,7 @@ VIBRATO_DELAY = 0.3 # seconds before a long note starts to move
 ECHO_BEATS = 0.75
 ECHO_VOLUMES = (0.4, 0.2, 0.1)
 REVERB_SECONDS = 1.8
+REVERB_BLOCK = 2 ** 18 # samples
 
 MASTER_VOLUME = 0.85
 DUCKING = 0.35 # how much the kick pushes the pads and bass down
@@ -113,7 +113,7 @@ class _Studio:
         self.echo_delay = round(ECHO_BEATS * self.samples_per_beat)
         # Time for the longest release, the last echo and the reverb to fade out.
         self.tail = SAMPLE_RATE + len(ECHO_VOLUMES) * self.echo_delay + round(REVERB_SECONDS * SAMPLE_RATE)
-        self.reverb = _reverb_response()
+        self.room = _room()
         self.drums = {"kick": _kick(), "snare": _snare(), "hat": _hat()}
         self.notes = {} # songs repeat many notes, so each one is made only once
 
@@ -154,7 +154,7 @@ class _Studio:
             mix[delay:] += volume * source
             reverb[delay:] += 0.3 * volume * source
 
-        mix += fftconvolve(reverb, self.reverb, axes=0)[:len(mix)]
+        mix += _play_in_room(reverb, self.room)
         return mix
 
     def _ducking(self, section: Section, length: int) -> np.ndarray:
@@ -215,16 +215,17 @@ def _soft_wave(instrument: Instrument, frequency: float) -> np.ndarray:
 
     return wave_table(harmonics, frequency)
 
-def _reverb_response() -> np.ndarray:
+def _room() -> np.ndarray:
     """
-    Make the sound of a room: soft noise that fades out, different for each speaker.
+    Make the sound of a room, as a spectrum: soft noise that fades out, different for each speaker.
     """
     samples = round(REVERB_SECONDS * SAMPLE_RATE)
     time = np.arange(samples) / SAMPLE_RATE
     noise = np.random.default_rng(1).standard_normal((samples, 2))
-    noise = _filter(noise, "bandpass", (250, 3500))
+    noise = _band_pass(noise, 250, 3500)
     noise *= (np.clip(time / 0.03, 0, 1) * np.exp(-time * 6.9 / REVERB_SECONDS))[:, np.newaxis]
-    return (noise / np.sqrt((noise ** 2).sum(axis=0))).astype(np.float32)
+    response = noise / np.sqrt((noise ** 2).sum(axis=0))
+    return np.fft.rfft(response.astype(np.float32), REVERB_BLOCK, axis=0)
 
 def _kick() -> np.ndarray:
     """
@@ -241,7 +242,7 @@ def _snare() -> np.ndarray:
     """
     time = np.arange(round(0.35 * SAMPLE_RATE)) / SAMPLE_RATE
     noise = np.random.default_rng(2).standard_normal(len(time))
-    noise = _filter(noise, "bandpass", (900, 6000))
+    noise = _band_pass(noise, 900, 6000)
     wave = noise / np.abs(noise).max() + 0.5 * np.sin(2 * np.pi * 185 * time) * np.exp(-time / 0.04)
     return _drum(wave * np.clip(time / 0.002, 0, 1), decay=0.07)
 
@@ -250,7 +251,7 @@ def _hat() -> np.ndarray:
     Make a soft hi-hat: a very short burst of high noise.
     """
     noise = np.random.default_rng(3).standard_normal(round(0.12 * SAMPLE_RATE))
-    noise = _filter(noise, "bandpass", (6000, 12000))
+    noise = _band_pass(noise, 6000, 12000)
     return _drum(noise / np.abs(noise).max(), decay=0.022)
 
 def _drum(wave: np.ndarray, decay: float) -> np.ndarray:
@@ -261,8 +262,33 @@ def _drum(wave: np.ndarray, decay: float) -> np.ndarray:
     wave = wave * np.exp(-time / decay)
     return np.stack([wave, wave], axis=1).astype(np.float32)
 
-def _filter(wave: np.ndarray, kind: str, frequencies: tuple) -> np.ndarray:
+def _play_in_room(wave: np.ndarray, room: np.ndarray) -> np.ndarray:
     """
-    Keep only some frequencies of a wave.
+    Add the reverb of a room to a wave, one block at a time because it is faster.
+
+    Args:
+        wave (np.ndarray): Stereo samples.
+        room (np.ndarray): Spectrum made by _room.
+
+    Returns:
+        np.ndarray: The reverb alone, as long as the wave.
     """
-    return sosfilt(butter(2, frequencies, kind, fs=SAMPLE_RATE, output="sos"), wave, axis=0)
+    step = REVERB_BLOCK - round(REVERB_SECONDS * SAMPLE_RATE) # leaves space for the end of the reverb
+    reverb = np.zeros((len(wave) + REVERB_BLOCK, 2), dtype=np.float32)
+    for start in range(0, len(wave), step):
+        spectrum = np.fft.rfft(wave[start:start + step], REVERB_BLOCK, axis=0)
+        reverb[start:start + REVERB_BLOCK] += np.fft.irfft(spectrum * room, REVERB_BLOCK, axis=0)
+    return reverb[:len(wave)]
+
+def _band_pass(wave: np.ndarray, low: float, high: float) -> np.ndarray:
+    """
+    Keep only the frequencies between two limits, with a second-order Butterworth filter.
+    """
+    size = 2 * len(wave) # twice the length, so that the end does not ring into the start
+    s = 1j * np.tan(np.pi * np.fft.rfftfreq(size))
+    low, high = np.tan(np.pi * np.array([low, high]) / SAMPLE_RATE)
+    band = (high - low) * s
+    centre = s ** 2 + low * high
+    response = band ** 2 / (centre ** 2 + np.sqrt(2) * centre * band + band ** 2)
+    response = response.reshape(-1, *[1] * (wave.ndim - 1))
+    return np.fft.irfft(np.fft.rfft(wave, size, axis=0) * response, size, axis=0)[:len(wave)]

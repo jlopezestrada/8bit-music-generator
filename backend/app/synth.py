@@ -2,7 +2,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
-from scipy.io.wavfile import write
 
 from app.notes import note_to_frequency
 from app.song import Section, Song
@@ -61,9 +60,11 @@ def save_melody(melody: list, filename: str | Path = "melody.wav", volume: float
     Returns:
         Path: Path of the saved file.
     """
+    import soundfile # not at the top, because the web demo does not have it
+
     path = OUTPUT_DIR / filename
     path.parent.mkdir(parents=True, exist_ok=True)
-    write(path, SAMPLE_RATE, render_melody(melody, volume))
+    soundfile.write(path, render_melody(melody, volume), SAMPLE_RATE, subtype="FLOAT")
     return path
 
 def render_section(section: Section, tempo: int) -> np.ndarray:
