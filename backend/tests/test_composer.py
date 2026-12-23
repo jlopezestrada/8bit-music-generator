@@ -134,10 +134,13 @@ def test_notes_can_be_played():
     for track in ("lead", "harmony", "bass"):
         assert all(note_to_frequency(pitch) > 0 for pitch in _pitches(song, track))
 
-@pytest.mark.parametrize("options", [{"tempo": 0}, {"tempo": 500}, {"seconds": 5}, {"seconds": 5000}])
-def test_out_of_range_options(options):
+@pytest.mark.parametrize("options", [
+    {"tempo": 0}, {"tempo": 500}, {"seconds": 5}, {"seconds": 5000}, {"seed": -1}, {"seed": 2 ** 31},
+    {"style": "loud"}, {"key": "H"}, {"scale": "loud"},
+])
+def test_wrong_options(options):
     """
-    Test that an impossible tempo or length raises ValueError.
+    Test that an unknown or impossible option raises a clear ValueError.
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=f"{next(iter(options))} must be"):
         compose_song(**options)

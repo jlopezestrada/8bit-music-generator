@@ -195,3 +195,4 @@ cython_debug/
 
 # 8Bit-Music-Generator
 generated_melodies
+backend/demo/site

@@ -2,15 +2,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from api_models import MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
-from app.composer import MAX_SECONDS, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO, compose_song
-from app.export import SOUNDS, WRITERS, save_song
+from app.composer import compose_song
+from app.export import WRITERS, save_song
 from app.generator import generate_melody
-from app.notes import SEMITONES
+from app.options import list_options
 from app.song import Song
 from app.storage import delete_old_songs, score_path, song_path
-from app.styles import STYLES
 from app.synth import save_melody
-from app.theory import SCALES
 from collections.abc import Iterator
 from dataclasses import asdict
 from pathlib import Path
@@ -56,21 +54,14 @@ def generate_song(params: MelodyRequest):
     )
 
 @app.get("/options")
-def list_options():
+def get_options():
     """
     List the options of POST /songs, so that a web page can show them.
 
     Returns:
         dict: The styles, sounds, keys and scales, and the lowest and highest tempo and seconds.
     """
-    return {
-        "styles": {name: {"description": style.description, "tempo": style.tempo} for name, style in STYLES.items()},
-        "sounds": {name: {"description": sound.description, "tracks": sound.tracks} for name, sound in SOUNDS.items()},
-        "keys": SEMITONES,
-        "scales": list(SCALES),
-        "tempo": [MIN_TEMPO, MAX_TEMPO],
-        "seconds": [MIN_SECONDS, MAX_SECONDS],
-    }
+    return list_options()
 
 @app.post("/songs", response_model=SongResponse)
 def create_song(params: SongRequest):

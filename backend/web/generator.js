@@ -1,0 +1,43 @@
+// Asks the API for songs. The public demo replaces this file with one that needs no
+// server, so everything that depends on the server is here.
+
+export const headerLink = { text: "API", href: "/docs" };
+export const slowText = "Still making your song. Long pieces take longer…";
+
+export async function getOptions() {
+  return (await send("/options")).json();
+}
+
+// Makes a song and returns it, with the notes of its sections, and its WAV file.
+export async function makeSong(params) {
+  const response = await send("/songs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const song = await response.json();
+  const [score, audio] = await Promise.all([send(song.score_url), makeFile(song, "wav")]);
+  return { song: { ...song, sections: (await score.json()).sections }, audio };
+}
+
+// Makes a file of a song: wav, mp3, ogg, mid or zip.
+export async function makeFile(song, extension) {
+  return (await send(`/songs/${song.song_id}.${extension}`)).blob();
+}
+
+async function send(url, init) {
+  let response;
+  try {
+    response = await fetch(url, init);
+  } catch {
+    throw new Error("The generator is not answering. Check that it is running, then try again.");
+  }
+  if (response.status === 422) {
+    const { detail } = await response.json();
+    const problem = detail[0];
+    throw new Error(`The ${problem.loc.at(-1)} is not valid. ${problem.msg}.`);
+  }
+  if (response.status === 404) throw new Error("The generator has deleted this song. Reload the page to make it again.");
+  if (!response.ok) throw new Error("The generator could not make this file. Try again.");
+  return response;
+}

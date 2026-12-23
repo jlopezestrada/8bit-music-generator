@@ -1,0 +1,96 @@
+// Runs the generator with Pyodide, a version of Python for web pages. It works in the
+// background, so that the page never freezes.
+
+import { firstFrame } from "./mp3.js";
+
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
+const ENCODERS = "https://cdn.jsdelivr.net/npm/wasm-media-encoders@0.7.0";
+const TYPES = { wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", mid: "audio/midi", zip: "application/zip" };
+const QUALITY = {
+  mp3: 2, // from 0, the best, to 9
+  ogg: 7, // from -1 to 10, the best
+};
+const WAV_HEADER = 44; // bytes
+const BLOCK = 44100; // samples encoded at a time
+
+const actions = { makeSong, makeFile };
+const generator = start();
+generator.catch(() => {}); // each call below reports the problem
+let lastWav = {}; // to not make it again for the MP3 and OGG files
+
+self.addEventListener("message", async ({ data: { id, name, args } }) => {
+  try {
+    self.postMessage({ id, result: await actions[name](await downloaded(generator), ...args) });
+  } catch (error) {
+    self.postMessage({ id, error: error.message });
+  }
+});
+
+async function start() {
+  const { loadPyodide } = await import(PYODIDE);
+  const [python, code] = await Promise.all([loadPyodide({ packages: ["numpy"] }), fetch("python.zip")]);
+  python.unpackArchive(await code.arrayBuffer(), "zip");
+  return python.pyimport("demo.browser");
+}
+
+async function downloaded(promise) {
+  try {
+    return await promise;
+  } catch {
+    throw new Error("Part of the generator could not be downloaded. Check your connection, then reload the page.");
+  }
+}
+
+function makeSong(browser, params) {
+  return JSON.parse(run(() => browser.make_song(JSON.stringify(params))));
+}
+
+async function makeFile(browser, songId, extension) {
+  if (extension in QUALITY) return encode(readFile(browser, songId, "wav"), extension);
+  return readFile(browser, songId, extension);
+}
+
+function readFile(browser, songId, extension) {
+  if (extension === "wav" && lastWav.songId === songId) return lastWav.file;
+  const contents = run(() => browser.make_file(songId, extension));
+  const view = contents.getBuffer();
+  const file = new Blob([view.data], { type: TYPES[extension] });
+  view.release();
+  contents.destroy();
+  if (extension === "wav") lastWav = { songId, file };
+  return file;
+}
+
+// Python errors end with a line such as "ValueError: tempo must be between 40 and 240".
+function run(action) {
+  try {
+    return action();
+  } catch (error) {
+    const reason = error.message.trim().split("\n").at(-1).replace(/^\w+: /, "");
+    throw new Error(`The generator could not make this: ${reason}.`);
+  }
+}
+
+async function encode(wav, extension) {
+  const { createEncoder } = await downloaded(import(`${ENCODERS}/dist/esnext/index.mjs`));
+  const encoder = await downloaded(createEncoder(TYPES[extension], `${ENCODERS}/wasm/${extension}.wasm`));
+
+  const data = await wav.arrayBuffer();
+  const header = new DataView(data);
+  const channels = header.getUint16(22, true);
+  const samples = new Int16Array(data, WAV_HEADER);
+  encoder.configure({ sampleRate: header.getUint32(24, true), channels, vbrQuality: QUALITY[extension] });
+
+  const encoded = [];
+  for (let start = 0; start < samples.length; start += BLOCK * channels) {
+    const block = samples.subarray(start, start + BLOCK * channels);
+    const separate = Array.from({ length: channels }, (_, channel) =>
+      Float32Array.from({ length: block.length / channels }, (_, i) => block[i * channels + channel] / 32768));
+    encoded.push(encoder.encode(separate).slice());
+  }
+  encoded.push(encoder.finalize().slice());
+  const file = new Blob(encoded, { type: TYPES[extension] });
+  if (extension !== "mp3") return file;
+  const start = firstFrame(new Uint8Array(await file.arrayBuffer()), samples.length / channels);
+  return new Blob([start, file], { type: TYPES[extension] });
+}

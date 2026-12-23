@@ -1,6 +1,7 @@
 import shutil
+import sys
 import wave
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import partial
@@ -10,7 +11,6 @@ from typing import BinaryIO
 from zipfile import ZipFile
 
 import numpy as np
-from soundfile import SoundFile
 
 from app.console import VOLUMES as CONSOLE_TRACKS
 from app.console import render_console
@@ -63,6 +63,8 @@ def write_compressed(song: Song, file: BinaryIO, sound: str, audio_format: str):
         sound (str): Name of the sound, one of SOUNDS.
         audio_format (str): "OGG" or "MP3".
     """
+    from soundfile import SoundFile # not at the top, because the web demo does not have it
+
     output = None
     for samples in SOUNDS[sound].render(song):
         if output is None:
@@ -102,10 +104,19 @@ def write_tracks(song: Song, file: BinaryIO, sound: str):
         return track
 
     parts = song.only(SOUNDS[sound].tracks).parts()
-    with ThreadPoolExecutor() as pool, ZipFile(file, "w") as archive:
-        for name, track in zip(parts, pool.map(render, parts.values())):
+    with ZipFile(file, "w") as archive:
+        for name, track in zip(parts, _map_in_parallel(render, parts.values())):
             with track, archive.open(f"{name}.wav", "w") as entry:
                 shutil.copyfileobj(track, entry)
+
+def _map_in_parallel(function: Callable, items: Iterable) -> Iterator:
+    """
+    Call a function on each item, all at once where possible.
+    """
+    if sys.platform == "emscripten": # the web demo, which cannot start threads
+        return map(function, items)
+    with ThreadPoolExecutor() as pool:
+        return pool.map(function, items)
 
 WRITERS = {
     ".wav": write_wav,

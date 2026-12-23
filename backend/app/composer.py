@@ -56,12 +56,17 @@ def compose_song(
         Song: The composed song.
 
     Raises:
-        ValueError: If the tempo or the length is out of range.
+        ValueError: If a value is unknown or out of range.
     """
+    for name, value, allowed in [("style", style, STYLES), ("key", key, SEMITONES), ("scale", scale, SCALES)]:
+        if value is not None and value not in allowed:
+            raise ValueError(f"{name} must be one of {', '.join(allowed)}")
     if tempo is not None and not MIN_TEMPO <= tempo <= MAX_TEMPO:
         raise ValueError(f"tempo must be between {MIN_TEMPO} and {MAX_TEMPO}")
     if seconds is not None and not MIN_SECONDS <= seconds <= MAX_SECONDS:
         raise ValueError(f"seconds must be between {MIN_SECONDS} and {MAX_SECONDS}")
+    if seed is not None and not 0 <= seed <= MAX_SEED:
+        raise ValueError(f"seed must be between 0 and {MAX_SEED}")
 
     if seed is None:
         seed = random.randint(0, MAX_SEED)

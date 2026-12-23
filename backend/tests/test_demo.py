@@ -1,0 +1,63 @@
+import json
+import subprocess
+import sys
+from io import BytesIO
+from zipfile import ZipFile
+
+import pytest
+
+from app.composer import compose_song
+from app.export import WRITERS
+from demo.browser import make_file, make_song
+from demo.build import build
+
+@pytest.mark.parametrize("extension", ["wav", "mid", "zip"])
+def test_demo_makes_the_same_files(extension):
+    """
+    Test that the demo makes the same song as the API and the command line.
+    """
+    song = json.loads(make_song('{"style": "calm", "seed": 5, "sound": "console"}'))
+    assert song["sound"] == "console"
+    assert song["seconds"] == pytest.approx(compose_song("calm", seed=5).seconds)
+
+    file = BytesIO()
+    WRITERS[f".{extension}"](compose_song("calm", seed=5), file, "console")
+    contents = bytes(make_file(song["song_id"], extension))
+    if extension == "zip": # which also holds the time
+        contents, expected = ZipFile(BytesIO(contents)), ZipFile(file)
+        assert contents.namelist() == expected.namelist()
+        assert all(contents.read(name) == expected.read(name) for name in expected.namelist())
+    else:
+        assert contents == file.getvalue()
+
+@pytest.mark.parametrize("params", ['{"sound": "loud"}', '{"style": "loud"}', '{"tempo": 1000}'])
+def test_demo_rejects_wrong_options(params):
+    """
+    Test that wrong options, such as those of a mistyped link, give a clear error.
+    """
+    with pytest.raises(ValueError, match="must be"):
+        make_song(params)
+
+def test_build(tmp_path):
+    """
+    Test that the site has all its files, and that its Python code needs only numpy.
+    """
+    site = tmp_path / "site"
+    build(site)
+    for name in ("index.html", "app.js", "worker.js", "mp3.js", "options.json"):
+        assert (site / name).exists()
+    assert "/songs" not in (site / "generator.js").read_text() # it does not use the API
+
+    with ZipFile(site / "python.zip") as archive:
+        archive.extractall(tmp_path / "python")
+    code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+sys.modules.update(dict.fromkeys(["cffi", "fastapi", "pydantic", "scipy", "soundfile"])) # cannot be imported
+import mido
+from demo.browser import make_file, make_song
+assert mido.__file__.startswith(sys.argv[1])
+make_song('{"sound": "modern"}')
+assert len(make_file(0, "wav")) > 1_000_000 and len(make_file(0, "mid")) > 1000
+"""
+    subprocess.run([sys.executable, "-I", "-c", code, tmp_path / "python"], check=True)
