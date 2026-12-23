@@ -31,6 +31,10 @@ export function makeFile(song, extension) {
   return call("makeFile", song.song_id, extension);
 }
 
+export function makeVersions(params) {
+  return call("makeVersions", params);
+}
+
 export function makeEffect(kind, options, extension) {
   return call("makeEffect", kind, options, extension);
 }

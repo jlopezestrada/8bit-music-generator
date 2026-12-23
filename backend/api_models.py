@@ -52,6 +52,10 @@ class SongRequest(BaseModel):
     seed: int | None = Field(
         default=None, ge=0, le=MAX_SEED, description="The same seed and settings always give the same song"
     )
+    melody: Literal[*STYLES] | None = Field(
+        default=None,
+        description="Style of another song with the same seed, to make a version of it with the same melody"
+    )
 
 class SectionSummary(BaseModel):
     name: str
@@ -62,6 +66,7 @@ class SongResponse(BaseModel):
     sound: str
     mute: list[str]
     style: str
+    melody: str | None
     key: str
     scale: str
     tempo: int

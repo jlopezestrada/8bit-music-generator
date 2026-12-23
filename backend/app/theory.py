@@ -32,6 +32,22 @@ def scale_mode(scale: str) -> str:
     """
     return scale.split("_")[0]
 
+def change_mode(semitones: int, mode: str, new_mode: str) -> int:
+    """
+    Move a note to the same place of the scale in another mode, such as from the major
+    third to the minor third.
+
+    Args:
+        semitones (int): Note of the scale, as semitones above the key note.
+        mode (str): Mode that the note is in, "major" or "minor".
+        new_mode (str): Mode to move it to.
+
+    Returns:
+        int: Semitones above the key note.
+    """
+    octave, tone = divmod(semitones, 12)
+    return SCALES[new_mode][SCALES[mode].index(tone)] + 12 * octave
+
 def chord_tones(mode: str, degree: int) -> tuple:
     """
     Get the root, third and fifth of the chord on a scale degree.

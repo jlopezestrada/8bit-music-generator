@@ -2,9 +2,9 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from api_models import EffectRequest, MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
-from app.composer import compose_song
+from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
-from app.export import WRITERS, mute, save_song
+from app.export import WRITERS, mute, save_song, write_versions
 from app.generator import generate_melody
 from app.options import list_options
 from app.song import Song
@@ -96,6 +96,7 @@ def create_song(params: SongRequest):
         sound=params.sound,
         mute=params.mute,
         style=song.style,
+        melody=song.melody,
         key=song.key,
         scale=song.scale,
         tempo=song.tempo,
@@ -158,9 +159,28 @@ def export_song(song_id: uuid.UUID, extension: Literal[*EXPORTS]):
 
     file = TemporaryFile() # deleted as soon as it is closed
     WRITERS[f".{extension}"](song, file, sound)
-    size = file.seek(0, os.SEEK_END)
-    file.seek(0)
-    return StreamingResponse(_read(file), media_type=EXPORTS[extension], headers={"Content-Length": str(size)})
+    return _stream(file, EXPORTS[extension])
+
+@app.post("/versions.zip", response_class=StreamingResponse)
+def download_versions(params: SongRequest):
+    """
+    Download a ZIP with an OGG file of the same song in every style, for the places and
+    moments of a game.
+
+    Args:
+        params (SongRequest): Options of the song, as in POST /songs.
+
+    Returns:
+        StreamingResponse: The ZIP file.
+    """
+    try:
+        songs = compose_versions(**params.model_dump(exclude={"sound", "mute"}))
+        songs = {style: mute(song, params.mute, params.sound) for style, song in songs.items()}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=[{"loc": ["body"], "msg": str(error)}])
+    file = TemporaryFile()
+    write_versions(songs, file, params.sound)
+    return _stream(file, "application/zip")
 
 @app.get("/effects.zip", response_class=Response)
 def download_effects(params: Annotated[EffectRequest, Query()]):
@@ -193,6 +213,14 @@ def download_effect(kind: Literal[*EFFECTS], extension: Literal[*AUDIO_TYPES], p
     file = BytesIO()
     write_effect(make_effect(kind, **params.model_dump()), file, f".{extension}")
     return Response(file.getvalue(), media_type=AUDIO_TYPES[extension])
+
+def _stream(file: BinaryIO, media_type: str) -> StreamingResponse:
+    """
+    Send an open file, and close it at the end.
+    """
+    size = file.seek(0, os.SEEK_END)
+    file.seek(0)
+    return StreamingResponse(_read(file), media_type=media_type, headers={"Content-Length": str(size)})
 
 def _read(file: BinaryIO) -> Iterator[bytes]:
     """

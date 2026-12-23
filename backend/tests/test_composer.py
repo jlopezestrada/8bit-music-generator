@@ -1,14 +1,20 @@
 import pytest
 
-from app.composer import SECTION_BARS, compose_song
+from app.composer import SECTION_BARS, compose_song, compose_versions
 from app.notes import SEMITONES, note_name, note_to_frequency
 from app.styles import STYLES
-from app.theory import SCALES, scale_mode
+from app.theory import MAJOR, MINOR, SCALES, scale_mode
 
 SEEDS = range(20)
 
 def _pitches(song, track):
     return [note.pitch for section in song.sections for note in section.tracks[track] if note.pitch]
+
+def _names(song):
+    """
+    Get the sections of a song as options of compose_song.
+    """
+    return [section.name.replace(" ", "-") for section in song.sections]
 
 def _semitones(pitches):
     """
@@ -99,8 +105,7 @@ def test_chosen_sections():
     assert song.is_loop
 
     piece = compose_song("battle", seconds=60, seed=5)
-    names = [section.name.replace(" ", "-") for section in piece.sections]
-    assert compose_song("battle", sections=names, seed=5) == piece
+    assert compose_song("battle", sections=_names(piece), seed=5) == piece
     assert not piece.is_loop
 
 def test_sections_keep_their_music():
@@ -123,6 +128,50 @@ def test_wrong_sections(sections):
     """
     with pytest.raises(ValueError, match="sections must"):
         compose_song(sections=sections, seed=1)
+
+@pytest.mark.parametrize("style", STYLES)
+def test_versions_share_the_melody(style):
+    """
+    Test that the versions of a song have the same rhythm and key, and the same notes too
+    unless they change between major and minor.
+    """
+    for seed in SEEDS:
+        original = compose_song(style, seconds=60, seed=seed)
+        for name, version in compose_versions(style, sections=_names(original), seed=seed).items():
+            assert (version.style, version.key) == (name, original.key)
+            assert scale_mode(version.scale) == scale_mode(STYLES[name].scale)
+            assert STYLES[name].tempo[0] <= version.tempo <= STYLES[name].tempo[1]
+
+            leads = [[note for section in song.sections for note in section.tracks["lead"]] for song in (original, version)]
+            assert [note.beats for note in leads[0]] == [note.beats for note in leads[1]]
+            distances = {b - a for a, b in zip(*(_semitones(_pitches(song, "lead")) for song in (original, version)))}
+            change = {"major": {0, 1}, "minor": {0, -1}}[scale_mode(version.scale)]
+            assert distances <= (change if scale_mode(version.scale) != scale_mode(original.scale) else {0})
+
+@pytest.mark.parametrize("melody", STYLES)
+@pytest.mark.parametrize("style", STYLES)
+def test_versions_fit_their_scale(style, melody):
+    """
+    Test that every note of a version is in its major or minor scale, and that no chord is
+    diminished.
+    """
+    for seed in SEEDS:
+        song = compose_song(style, melody=melody, seconds=60, seed=seed)
+        allowed = {(SEMITONES.index(song.key) + tone) % 12 for tone in {"major": MAJOR, "minor": MINOR}[scale_mode(song.scale)]}
+        for track in ("lead", "harmony", "bass", "pad_1", "pad_2", "pad_3"):
+            assert {pitch % 12 for pitch in _semitones(_pitches(song, track))} <= allowed
+        assert not any(chord.endswith("dim") for section in song.sections for chord in section.chords)
+
+def test_version_in_its_own_style():
+    """
+    Test that a version in the style of the melody is the original song, and that a scale
+    applies to every version.
+    """
+    assert compose_song("calm", melody="calm", seed=5) == compose_song("calm", seed=5)
+    versions = compose_versions("calm", scale="minor", seed=5)
+    assert versions["calm"] == compose_song("calm", scale="minor", seed=5)
+    assert {song.scale for song in versions.values()} == {"minor"}
+    assert versions["battle"].melody == "calm"
 
 def test_drums_follow_the_song():
     """
@@ -171,7 +220,7 @@ def test_notes_can_be_played():
 
 @pytest.mark.parametrize("options", [
     {"tempo": 0}, {"tempo": 500}, {"seconds": 5}, {"seconds": 5000}, {"seed": -1}, {"seed": 2 ** 31},
-    {"style": "loud"}, {"key": "H"}, {"scale": "loud"}, {"sections": ["theme"], "seconds": 60},
+    {"style": "loud"}, {"key": "H"}, {"scale": "loud"}, {"melody": "loud"}, {"sections": ["theme"], "seconds": 60},
 ])
 def test_wrong_options(options):
     """

@@ -64,6 +64,7 @@ class Song:
     tempo: int
     seed: int
     sections: list[Section]
+    melody: str | None = None # style that the melody comes from, if it is another one
 
     @property
     def is_loop(self) -> bool:

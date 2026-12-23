@@ -4,10 +4,12 @@ Makes songs and sound effects inside a web page. worker.js calls these functions
 import json
 from dataclasses import asdict
 from io import BytesIO
+from zipfile import ZipFile
 
-from app.composer import compose_song
+from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import SOUNDS, WRITERS, mute
+from app.song import Song
 
 songs = [] # every (song, sound) made in this visit
 
@@ -21,13 +23,39 @@ def make_song(params: str) -> str:
     Returns:
         str: The song with its ID, its sound, its length and all its instruments, as JSON.
     """
+    options, sound, muted = _read_options(params)
+    song = compose_song(**options)
+    return json.dumps({"song_id": _add(song, sound, muted), "sound": sound, "seconds": song.seconds, **asdict(song)})
+
+def make_versions(params: str) -> str:
+    """
+    Compose a version of a song in every style.
+
+    Args:
+        params (str): Options of compose_versions, the sound and the instruments to mute, as JSON.
+
+    Returns:
+        str: The ID of each version, by its style, as JSON.
+    """
+    options, sound, muted = _read_options(params)
+    return json.dumps({style: _add(song, sound, muted) for style, song in compose_versions(**options).items()})
+
+def _read_options(params: str) -> tuple[dict, str, list]:
+    """
+    Get the options of a song, its sound and its muted instruments.
+    """
     options = json.loads(params)
     sound, muted = options.pop("sound", "8bit"), options.pop("mute", [])
     if sound not in SOUNDS:
         raise ValueError(f"sound must be one of {', '.join(SOUNDS)}")
-    song = compose_song(**options)
+    return options, sound, muted
+
+def _add(song: Song, sound: str, muted: list) -> int:
+    """
+    Keep a song without its muted instruments, and return its ID.
+    """
     songs.append((mute(song, muted, sound), sound))
-    return json.dumps({"song_id": len(songs) - 1, "sound": sound, "seconds": song.seconds, **asdict(song)})
+    return len(songs) - 1
 
 def make_file(song_id: int, extension: str) -> memoryview:
     """
@@ -72,4 +100,21 @@ def make_effects_file(params: str) -> memoryview:
     """
     file = BytesIO()
     write_effects([make_effect(kind, **json.loads(params)) for kind in EFFECTS], file)
+    return file.getbuffer()
+
+def make_zip(names: list[str], contents: list[bytes]) -> memoryview:
+    """
+    Put files together in a ZIP.
+
+    Args:
+        names (list[str]): Name of each file.
+        contents (list[bytes]): Contents of each file, in the same order.
+
+    Returns:
+        memoryview: Contents of the ZIP file.
+    """
+    file = BytesIO()
+    with ZipFile(file, "w") as archive:
+        for name, content in zip(names, contents):
+            archive.writestr(name, content)
     return file.getbuffer()

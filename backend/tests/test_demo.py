@@ -9,7 +9,7 @@ import pytest
 from app.composer import compose_song
 from app.effects import EFFECTS, make_effect, write_effect
 from app.export import WRITERS
-from demo.browser import make_effect_file, make_effects_file, make_file, make_song
+from demo.browser import make_effect_file, make_effects_file, make_file, make_song, make_versions, make_zip
 from demo.build import build
 
 @pytest.mark.parametrize("extension", ["wav", "mid", "zip"])
@@ -46,6 +46,18 @@ def test_demo_mutes_instruments():
     song = json.loads(make_song('{"style": "battle", "sound": "console", "mute": ["bass", "drums"]}'))
     assert {"lead", "bass", "kick"} <= set(song["sections"][0]["tracks"])
     assert ZipFile(BytesIO(make_file(song["song_id"], "zip"))).namelist() == ["lead.wav", "harmony.wav"]
+
+def test_demo_makes_versions():
+    """
+    Test that the demo makes the same versions as the command line, and puts them together.
+    """
+    versions = json.loads(make_versions('{"style": "calm", "seed": 5, "sound": "console"}'))
+    file = BytesIO()
+    WRITERS[".mid"](compose_song("battle", melody="calm", seed=5), file, "console")
+    assert bytes(make_file(versions["battle"], "mid")) == file.getvalue()
+
+    archive = ZipFile(BytesIO(make_zip(["a.ogg", "b.ogg"], [memoryview(b"one"), memoryview(b"two")])))
+    assert (archive.namelist(), archive.read("b.ogg")) == (["a.ogg", "b.ogg"], b"two")
 
 def test_demo_makes_sound_effects():
     """
