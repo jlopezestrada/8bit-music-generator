@@ -13,7 +13,7 @@ const QUALITY = {
 const WAV_HEADER = 44; // bytes
 const BLOCK = 44100; // samples encoded at a time
 
-const actions = { makeSong, makeFile, makeEffect, makeEffects };
+const actions = { makeSong, makeFile, makeVersions, makeEffect, makeEffects };
 const generator = start();
 generator.catch(() => {}); // each call below reports the problem
 let lastWav = {}; // to not make it again for the MP3 and OGG files
@@ -30,7 +30,7 @@ async function start() {
   const { loadPyodide } = await import(PYODIDE);
   const [python, code] = await Promise.all([loadPyodide({ packages: ["numpy"] }), fetch("python.zip")]);
   python.unpackArchive(await code.arrayBuffer(), "zip");
-  return python.pyimport("demo.browser");
+  return { browser: python.pyimport("demo.browser"), toPy: python.toPy };
 }
 
 async function downloaded(promise) {
@@ -41,11 +41,11 @@ async function downloaded(promise) {
   }
 }
 
-function makeSong(browser, params) {
+function makeSong({ browser }, params) {
   return JSON.parse(run(() => browser.make_song(JSON.stringify(params))));
 }
 
-async function makeFile(browser, songId, extension) {
+async function makeFile({ browser }, songId, extension) {
   if (extension in QUALITY) return encode(readFile(browser, songId, "wav"), extension);
   return readFile(browser, songId, extension);
 }
@@ -57,12 +57,24 @@ function readFile(browser, songId, extension) {
   return file;
 }
 
-async function makeEffect(browser, kind, options, extension) {
+// Makes one version at a time, because the sound of all of them could need too much memory.
+async function makeVersions({ browser, toPy }, params) {
+  const versions = JSON.parse(run(() => browser.make_versions(JSON.stringify(params))));
+  const names = Object.keys(versions).map((style) => `${style}.ogg`);
+  const files = [];
+  for (const songId of Object.values(versions)) {
+    const file = await encode(readFile(browser, songId, "wav"), "ogg");
+    files.push(new Uint8Array(await file.arrayBuffer()));
+  }
+  return toBlob(run(() => browser.make_zip(toPy(names), toPy(files))), "zip");
+}
+
+async function makeEffect({ browser }, kind, options, extension) {
   const file = toBlob(run(() => browser.make_effect_file(kind, JSON.stringify(options))), "wav");
   return extension in QUALITY ? encode(file, extension) : file;
 }
 
-function makeEffects(browser, options) {
+function makeEffects({ browser }, options) {
   return toBlob(run(() => browser.make_effects_file(JSON.stringify(options))), "zip");
 }
 

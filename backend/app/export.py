@@ -90,17 +90,34 @@ def write_tracks(song: Song, file: BinaryIO, sound: str):
         file (BinaryIO): Open file to write to.
         sound (str): Name of the sound, one of SOUNDS.
     """
-    def render(part: Song) -> BinaryIO:
-        track = TemporaryFile()
-        write_audio(part, track, sound)
-        track.seek(0)
-        return track
-
     parts = song.only(SOUNDS[sound].tracks).parts()
+    _write_zip(parts, file, sound, ".wav")
+
+def write_versions(songs: dict[str, Song], file: BinaryIO, sound: str):
+    """
+    Write a ZIP with an OGG file for each version of a song.
+
+    Args:
+        songs (dict[str, Song]): Songs to write, by the name of their file.
+        file (BinaryIO): Open file to write to.
+        sound (str): Name of the sound, one of SOUNDS.
+    """
+    _write_zip(songs, file, sound, ".ogg")
+
+def _write_zip(songs: dict[str, Song], file: BinaryIO, sound: str, extension: str):
+    """
+    Write a ZIP with an audio file for each song, by the name of the file.
+    """
+    def render(song: Song) -> BinaryIO:
+        audio = TemporaryFile()
+        write_audio(song, audio, sound, extension)
+        audio.seek(0)
+        return audio
+
     with ZipFile(file, "w") as archive:
-        for name, track in zip(parts, _map_in_parallel(render, parts.values())):
-            with track, archive.open(f"{name}.wav", "w") as entry:
-                shutil.copyfileobj(track, entry)
+        for name, audio in zip(songs, _map_in_parallel(render, songs.values())):
+            with audio, archive.open(f"{name}{extension}", "w") as entry:
+                shutil.copyfileobj(audio, entry)
 
 def _map_in_parallel(function: Callable, items: Iterable) -> Iterator:
     """

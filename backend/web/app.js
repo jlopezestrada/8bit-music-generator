@@ -1,4 +1,4 @@
-import { getOptions, makeFile, makeSong, slowText } from "./generator.js";
+import { getOptions, makeFile, makeSong, makeVersions, slowText } from "./generator.js";
 import { $, addRecent, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, title } from "./page.js";
 import { Player } from "./player.js";
 import { Roll } from "./roll.js";
@@ -7,7 +7,7 @@ import { SectionEditor } from "./sections.js";
 const BEATS_PER_BAR = 4;
 const MAX_WHOLE = 64; // beats of the longest song that is drawn whole
 const MAX_GAPLESS = 300; // seconds of the longest loop that is kept in memory
-const PARAMS = ["style", "sound", "mute", "seconds", "sections", "key", "scale", "tempo", "seed"];
+const PARAMS = ["style", "melody", "sound", "mute", "seconds", "sections", "key", "scale", "tempo", "seed"];
 const NUMBERS = ["seconds", "tempo", "seed"];
 const INSTRUMENTS = [
   { id: "lead", name: "Lead", color: "--lead", tracks: ["lead"] },
@@ -70,6 +70,17 @@ function buildForm() {
     return button;
   }));
 
+  $("versions").prepend(...Object.entries(options.styles).map(([name, style]) => {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "action", value: name });
+    button.append(
+      Object.assign(document.createElement("b"), { textContent: title(name) }),
+      Object.assign(document.createElement("small"), { textContent: style.description }),
+    );
+    button.addEventListener("click", () => openVersion(name));
+    return button;
+  }));
+  $("all-versions").addEventListener("click", downloadVersions);
+
   document.querySelector("[name=style]").checked = true;
   document.querySelector("[name=sound]").checked = true;
 
@@ -89,8 +100,7 @@ function buildForm() {
   $("keep").addEventListener("change", () => { keepOnce = false; });
   $("form").addEventListener("input", showLength);
   $("form").addEventListener("change", (event) => {
-    // Another style or scale makes another melody.
-    if (event.target.name === "style" || event.target.id === "scale") $("keep").checked = false;
+    if (event.target.id === "scale") $("keep").checked = false; // it makes another melody
     if (event.target.name === "sound" && current) changeSound(event.target.value);
   });
   showLength();
@@ -154,10 +164,22 @@ function fillForm(params) {
 
 function submit(event) {
   event.preventDefault();
-  const { seed, mute } = $("keep").checked ? current.params : { seed: randomSeed() };
-  openSong({ ...readForm(), seed, mute });
+  const form = readForm();
+  const { seed, mute } = current?.params ?? {};
+  openSong($("keep").checked ? { ...form, seed, mute, melody: melodyFor(form.style) } : { ...form, seed: randomSeed() });
   if (keepOnce) $("keep").checked = keepOnce = false;
   edited = false;
+}
+
+// Get the melody option that keeps the melody of the song on screen in a style.
+function melodyFor(style) {
+  const melody = wanted.melody || wanted.style || current.song.style;
+  return melody === style ? "" : melody;
+}
+
+// Each version has the tempo of its style.
+function openVersion(style) {
+  openSong({ ...wanted, style, melody: melodyFor(style), tempo: "" });
 }
 
 function changeSound(sound) {
@@ -189,31 +211,40 @@ function openSong(params) {
 }
 
 function linkTo(params) {
-  const given = PARAMS.filter((name) => (params[name] ?? "") !== "").map((name) => [name, params[name]]);
-  return "#" + new URLSearchParams(given);
+  return "#" + new URLSearchParams(given(params).map((name) => [name, params[name]]));
+}
+
+function given(params) {
+  return PARAMS.filter((name) => (params[name] ?? "") !== "");
+}
+
+// Turn the options of a link into those that the generator takes.
+function requestFor(params) {
+  const request = Object.fromEntries(given(params).map((name) =>
+    [name, NUMBERS.includes(name) ? Number(params[name]) : params[name]]));
+  request.mute = mutedIn(params);
+  if (params.sections) request.sections = params.sections.split(",");
+  return request;
 }
 
 async function openLink() {
   const params = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   if (!Object.keys(params).length) return;
   wanted = params;
-  const body = Object.fromEntries(PARAMS.filter((name) => name in params).map((name) =>
-    [name, NUMBERS.includes(name) ? Number(params[name]) : params[name]]));
-  body.mute = mutedIn(params);
-  if (params.sections) body.sections = params.sections.split(",");
-
   const id = ++latestRequest;
   const notes = (of) => linkTo({ ...of, sound: "", mute: "" });
+  const melody = (of) => linkTo({ ...of, melody: of.melody || of.style, style: "", tempo: "", sound: "", mute: "" });
   const sameSong = current && notes(current.params) === notes(params);
+  const sameMelody = current && melody(current.params) === melody(params);
   $("make").disabled = true;
   showStatus("Making your song…");
   const slow = setTimeout(() => id === latestRequest && showStatus(slowText), 3000);
   try {
-    const { song, audio } = await makeSong(body);
+    const { song, audio } = await makeSong(requestFor(params));
     if (id !== latestRequest) return;
 
     // Another request can arrive while this one loads, and it has to find the song playing.
-    const position = sameSong ? player.time : 0;
+    const position = sameMelody ? player.time * current.song.tempo / song.tempo : 0;
     const play = player.playing || !sameSong;
     const isLoop = song.sections.at(-1).name !== "ending";
     await player.load(audio, { gapless: isLoop && song.seconds <= MAX_GAPLESS, loop: $("loop").checked });
@@ -221,7 +252,7 @@ async function openLink() {
     if (play) await player.play();
     if (id !== latestRequest) return;
     showSong({ ...params, seed: song.seed }, song);
-    if (!sameSong && $("screen").getBoundingClientRect().top < 0) $("screen").scrollIntoView();
+    if (!sameMelody && $("screen").getBoundingClientRect().top < 0) $("screen").scrollIntoView();
     showStatus("");
   } catch (error) {
     if (id !== latestRequest) return;
@@ -247,9 +278,10 @@ function showSong(params, song) {
   fillForm({ ...params, style: song.style, sound: song.sound });
 
   const name = `${title(song.style)} in ${song.key} ${words(song.scale)}`;
+  const details = [song.melody && `version of ${title(song.melody)}`, `seed ${song.seed}`].filter(Boolean);
   $("song-title").textContent = name;
   $("song-details").textContent =
-    `${soundTitle(song.sound)} sound, ${song.tempo} BPM, ${clock(song.seconds)}, seed ${song.seed}`;
+    [`${soundTitle(song.sound)} sound`, `${song.tempo} BPM`, clock(song.seconds), ...details].join(", ");
   document.title = `${name} – 8-bit music generator`;
   $("seek").max = player.duration;
   $("roll").hidden = $("player").hidden = false;
@@ -263,12 +295,13 @@ function showSong(params, song) {
     return element;
   }));
 
+  for (const button of $("versions").querySelectorAll("[value]")) button.setAttribute("aria-pressed", button.value === song.style);
   roll.load(sections, options.sounds[song.sound].tracks);
   showInstruments();
 
   // The list has each song once, with the instruments that it had the last time.
   addRecent(linkTo({ ...current.params, mute: "" }), linkTo(current.params),
-    `${name}, ${soundTitle(song.sound)} sound, ${clock(song.seconds)}, seed ${song.seed}`);
+    [name, `${soundTitle(song.sound)} sound`, clock(song.seconds), ...details].join(", "));
   $("effects-link").href = "effects.html#" + new URLSearchParams({ key: song.key });
 }
 
@@ -292,10 +325,18 @@ async function togglePlay() {
 }
 
 function downloadSong(button) {
+  const { song } = current;
+  download(button, `${song.style}-${fileName()}.${button.value}`, () => makeFile(song, button.value));
+}
+
+function downloadVersions() {
+  const params = requestFor({ ...current.params, tempo: "" });
+  download($("all-versions"), `versions-${fileName()}.zip`, () => makeVersions(params));
+}
+
+function fileName() {
   const { song, params } = current;
-  const without = mutedIn(params).map((id) => `no-${id}`);
-  const name = `${[song.style, song.seed, song.sound, ...without].join("-")}.${button.value}`;
-  download(button, name, () => makeFile(song, button.value));
+  return [song.seed, song.sound, ...mutedIn(params).map((id) => `no-${id}`)].join("-");
 }
 
 function update() {

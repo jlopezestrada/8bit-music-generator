@@ -10,12 +10,7 @@ export async function getOptions() {
 
 // Makes a song and returns it, with the notes of its sections, and its WAV file.
 export async function makeSong(params) {
-  const response = await send("/songs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
-  });
-  const song = await response.json();
+  const song = await (await post("/songs", params)).json();
   const [score, audio] = await Promise.all([send(song.score_url), makeFile(song, "wav")]);
   return { song: { ...song, sections: (await score.json()).sections }, audio };
 }
@@ -23,6 +18,11 @@ export async function makeSong(params) {
 // Makes a file of a song: wav, mp3, ogg, mid or zip.
 export async function makeFile(song, extension) {
   return (await send(`/songs/${song.song_id}.${extension}`)).blob();
+}
+
+// Makes a ZIP with an OGG file of the song in every style.
+export async function makeVersions(params) {
+  return (await post("/versions.zip", params)).blob();
 }
 
 // Makes a sound effect as wav, mp3 or ogg.
@@ -33,6 +33,14 @@ export async function makeEffect(kind, options, extension) {
 // Makes a ZIP with a WAV file of every kind of effect.
 export async function makeEffects(options) {
   return (await send(`/effects.zip?${new URLSearchParams(options)}`)).blob();
+}
+
+function post(url, params) {
+  return send(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
 }
 
 async function send(url, init) {

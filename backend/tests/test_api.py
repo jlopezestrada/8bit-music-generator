@@ -164,6 +164,20 @@ def test_choose_sections(client):
     assert wrong.status_code == 422
     assert "ending in the last place" in wrong.json()["detail"][0]["msg"]
 
+def test_versions(client):
+    """
+    Test that a version says where its melody comes from, and that all the versions can be
+    downloaded together.
+    """
+    params = {"style": "calm", "key": "A", "seed": 7}
+    song = client.post("/songs", json={**params, "style": "battle", "melody": "calm"}).json()
+    assert (song["melody"], song["key"], song["scale"]) == ("calm", "A", "minor")
+
+    with ZipFile(io.BytesIO(client.post("/versions.zip", json=params).content)) as archive:
+        assert archive.namelist() == ["adventure.ogg", "battle.ogg", "calm.ogg", "victory.ogg", "ambient.ogg"]
+        assert len(archive.read("battle.ogg")) == len(client.get(song["ogg_url"]).content)
+    assert client.post("/versions.zip", json={"sections": ["ending", "theme"]}).status_code == 422
+
 def test_create_song_uses_defaults(client):
     """
     Test that an empty request returns a song that its seed can repeat.
@@ -174,6 +188,7 @@ def test_create_song_uses_defaults(client):
 
 @pytest.mark.parametrize("params", [
     {"style": "polka"},
+    {"melody": "polka"},
     {"sound": "16bit"},
     {"key": "H"},
     {"scale": "blues"},

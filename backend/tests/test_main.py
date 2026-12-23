@@ -42,6 +42,16 @@ def test_main_chooses_sections(tmp_path, capsys):
     printed = [line.split(":")[0].strip(" -") for line in capsys.readouterr().out.splitlines() if line.startswith(" - ")]
     assert printed == ["theme", "episode 1", "ending"]
 
+def test_main_saves_versions(tmp_path, capsys):
+    """
+    Test that a song can be saved in every style.
+    """
+    main(["--style", "calm", "--seed", "7", "--key", "A", "--versions", "--output", str(tmp_path / "town.mid")])
+    assert {path.name for path in tmp_path.iterdir()} == {
+        "town-adventure.mid", "town-battle.mid", "town-calm.mid", "town-victory.mid", "town-ambient.mid",
+    }
+    assert "battle in A minor" in capsys.readouterr().out
+
 @pytest.mark.parametrize("name", ["song.txt", "song"])
 def test_main_rejects_unknown_formats(tmp_path, name):
     """

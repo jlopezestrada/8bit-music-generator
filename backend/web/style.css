@@ -125,6 +125,8 @@ button { cursor: pointer; }
 .downloads b, .downloads small { display: block; }
 .downloads small { color: var(--screen-muted); font-size: 0.8125rem; }
 
+.versions { grid-template-columns: repeat(6, 1fr); }
+.versions [aria-pressed="true"] { border-color: var(--lead); box-shadow: inset 0 0 0 1px var(--lead); }
 .effect-downloads { grid-template-columns: repeat(4, 1fr); }
 .wave { display: block; width: 100%; height: 120px; margin: 14px 0; color: var(--lead); }
 
