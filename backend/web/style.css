@@ -145,7 +145,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .choices { display: grid; gap: 8px; }
 .styles { grid-template-columns: repeat(5, 1fr); }
 .sounds { grid-template-columns: repeat(4, 1fr); }
-.lengths { grid-template-columns: repeat(2, 1fr); }
+.lengths { grid-template-columns: repeat(3, 1fr); }
 
 .choice { position: relative; cursor: pointer; }
 .choice input { position: absolute; opacity: 0; }
@@ -166,6 +166,23 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .slider { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
 .slider span { flex: 0 0 10.5em; }
 .slider input { flex: 1; min-width: 0; accent-color: var(--accent); }
+
+.editor { margin-top: 12px; }
+.editor button {
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+.editor button:hover { border-color: var(--ink); }
+.editor button:disabled { opacity: 0.45; border-color: var(--line); cursor: not-allowed; }
+.editor p { margin: 10px 0 0; color: var(--muted); font-size: 0.875rem; }
+.section-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.section-list button { font-weight: 700; }
+.section-list [aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.tools button { background: none; }
+.tools, .tools span { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools { gap: 6px 22px; margin-top: 10px; }
 
 summary { cursor: pointer; width: fit-content; }
 .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-top: 12px; }

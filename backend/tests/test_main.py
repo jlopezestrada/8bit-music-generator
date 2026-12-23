@@ -34,6 +34,14 @@ def test_main_mutes_instruments(tmp_path):
     main(["--sound", "console", "--mute", "lead", "drums", "--output", str(tmp_path / "song.zip")])
     assert ZipFile(tmp_path / "song.zip").namelist() == ["harmony.wav", "bass.wav"]
 
+def test_main_chooses_sections(tmp_path, capsys):
+    """
+    Test that the sections of a piece can be chosen.
+    """
+    main(["--sections", "theme", "episode-1", "ending", "--output", str(tmp_path / "song.mid")])
+    printed = [line.split(":")[0].strip(" -") for line in capsys.readouterr().out.splitlines() if line.startswith(" - ")]
+    assert printed == ["theme", "episode 1", "ending"]
+
 @pytest.mark.parametrize("name", ["song.txt", "song"])
 def test_main_rejects_unknown_formats(tmp_path, name):
     """

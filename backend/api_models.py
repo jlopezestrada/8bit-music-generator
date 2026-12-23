@@ -44,6 +44,10 @@ class SongRequest(BaseModel):
         default=None, ge=MIN_SECONDS, le=MAX_SECONDS,
         description="Approximate length of a full piece. By default, the song is a short loop"
     )
+    sections: list[str] | None = Field(
+        default=None, examples=[["intro", "theme", "episode-1", "theme", "ending"]],
+        description="Sections of a full piece, instead of its length. Without an ending, the piece is a loop"
+    )
     seed: int | None = Field(
         default=None, ge=0, le=MAX_SEED, description="The same seed and settings always give the same song"
     )

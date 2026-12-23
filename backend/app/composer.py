@@ -1,4 +1,5 @@
 import random
+import re
 from dataclasses import dataclass
 
 from app.notes import SEMITONES, note_name
@@ -11,6 +12,10 @@ THEME_BARS = 2 * PHRASE_BARS
 MAX_SEED = 2**31 - 1
 MIN_TEMPO, MAX_TEMPO = 40, 240 # beats per minute
 MIN_SECONDS, MAX_SECONDS = 30, 600
+
+# Bars of each section that a piece can have. Episodes have a number, such as episode-1.
+SECTION_BARS = {"intro": PHRASE_BARS, "theme": THEME_BARS, "episode": THEME_BARS, "ending": PHRASE_BARS}
+SECTION_NAMES = re.compile(r"intro|theme|episode-[1-9]\d?|ending")
 
 # Lowest key note of each track, in semitones above C0.
 BASS_START = 24 # C2
@@ -38,6 +43,7 @@ def compose_song(
     scale: str | None = None,
     tempo: int | None = None,
     seconds: float | None = None,
+    sections: list[str] | None = None,
     seed: int | None = None,
 ) -> Song:
     """
@@ -50,6 +56,9 @@ def compose_song(
         tempo (int | None): Beats per minute. Chosen from the style's range by default.
         seconds (float | None): Approximate length for a full piece with an intro and
             an ending, at least 16 bars long. By default, the song is a 16-bar loop.
+        sections (list[str] | None): Sections of a full piece, to choose them instead of
+            the length: "intro", "theme", "episode-1" to "episode-99", and "ending", which
+            can only be the last one. Without an ending, the piece is a loop.
         seed (int | None): Number that sets every random choice. Random by default.
 
     Returns:
@@ -67,6 +76,10 @@ def compose_song(
         raise ValueError(f"seconds must be between {MIN_SECONDS} and {MAX_SECONDS}")
     if seed is not None and not 0 <= seed <= MAX_SEED:
         raise ValueError(f"seed must be between 0 and {MAX_SEED}")
+    if sections is not None:
+        if seconds is not None:
+            raise ValueError("sections must not be given together with seconds")
+        _check_sections(sections)
 
     if seed is None:
         seed = random.randint(0, MAX_SEED)
@@ -79,10 +92,13 @@ def compose_song(
 
     composer = _Composer(rng, preset, key or default_key, scale or preset.scale)
     tempo = tempo or default_tempo
-    if seconds is None:
-        sections = composer.loop()
-    else:
-        sections = composer.full_piece(bars=seconds * tempo / 60 / BEATS_PER_BAR)
+    if seconds is not None:
+        sections = _plan_sections(bars=seconds * tempo / 60 / BEATS_PER_BAR)
+    elif sections is not None:
+        bars = sum(SECTION_BARS[name.split("-")[0]] for name in sections)
+        length = bars * BEATS_PER_BAR * 60 / tempo
+        if length > MAX_SECONDS:
+            raise ValueError(f"sections must last at most {MAX_SECONDS} seconds, not {length:.0f}")
 
     return Song(
         style=style,
@@ -90,8 +106,30 @@ def compose_song(
         scale=composer.scale,
         tempo=tempo,
         seed=seed,
-        sections=sections,
+        sections=composer.piece(sections) if sections else composer.loop(),
     )
+
+def _check_sections(names: list[str]):
+    """
+    Raise ValueError if a piece cannot have these sections.
+    """
+    if not names:
+        raise ValueError("sections must have at least one section")
+    for name in names:
+        if not SECTION_NAMES.fullmatch(name):
+            raise ValueError(f"sections must be intro, theme, episode-1 to episode-99 or ending, not {name}")
+    if "ending" in names[:-1]:
+        raise ValueError("sections must have the ending in the last place")
+
+def _plan_sections(bars: float) -> list[str]:
+    """
+    Choose the sections of a piece of about the given bars. The theme returns between
+    episodes that are new each time.
+    """
+    around = SECTION_BARS["intro"] + SECTION_BARS["ending"]
+    parts = max(1, round((bars - around) / THEME_BARS))
+    middle = [f"episode-{part // 2 + 1}" if part % 2 else "theme" for part in range(parts)]
+    return ["intro", *middle, "ending"]
 
 class _Composer:
     """
@@ -118,24 +156,33 @@ class _Composer:
             self._section("theme", [closing]),
         ]
 
-    def full_piece(self, bars: float) -> list[Section]:
+    def piece(self, names: list[str]) -> list[Section]:
         """
-        Write a piece of about the given bars. The theme returns, slightly varied,
-        between episodes that are new each time.
+        Write a piece with the given sections. The theme is slightly varied each time
+        that it returns.
         """
         theme = self._theme()
-        parts = max(1, round((bars - 2 * PHRASE_BARS) / THEME_BARS))
 
-        sections = [self._section("intro", [theme[0]], lead=False)]
-        for part in range(parts):
-            if part == 0:
-                sections.append(self._section("theme", theme))
-            elif part % 2 == 0:
-                sections.append(self._section("theme", [self._vary(phrase) for phrase in theme]))
+        # Always write the episodes and variations in this order, so that each one stays
+        # the same when other sections are added, moved or removed.
+        numbers = [int(name.removeprefix("episode-")) for name in names if name.startswith("episode-")]
+        episodes, variations = [], [theme]
+        for _ in range(max([*numbers, names.count("theme") - 1])):
+            episodes.append(self._theme(avoid=theme[0].degrees))
+            variations.append([self._vary(phrase) for phrase in theme])
+
+        sections = []
+        themes = iter(variations)
+        for name in names:
+            if name == "intro":
+                sections.append(self._section("intro", [theme[0]], lead=False))
+            elif name == "theme":
+                sections.append(self._section("theme", next(themes)))
+            elif name == "ending":
+                sections.append(self._ending(theme[1]))
             else:
-                episode = self._theme(avoid=theme[0].degrees)
-                sections.append(self._section(f"episode {part // 2 + 1}", episode))
-        sections.append(self._ending(theme[1]))
+                number = int(name.removeprefix("episode-"))
+                sections.append(self._section(f"episode {number}", episodes[number - 1]))
         return sections
 
     def _theme(self, avoid: tuple | None = None) -> tuple[_Phrase, _Phrase]:

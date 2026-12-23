@@ -30,6 +30,8 @@ Open http://127.0.0.1:8000, pick a style and press **Make a song**. You can list
 - **MIDI:** the notes, to edit them in a music program or see them as sheet music. That program chooses the sound.
 - **Separate tracks:** a ZIP with a WAV file for each instrument. They all have the same length, so a game can play them together and bring instruments in and out.
 
+**Your own order** lets you choose the sections of a piece: add, repeat, move or remove the intro, the theme, the episodes and the ending. Each episode has its own melody, which stays the same when you move it. A piece without an ending is a loop, so it can be long background music for a game.
+
 The buttons under **Instruments** switch each instrument on and off, for example to make a version without drums. The downloads have the instruments that you hear.
 
 The address of the page always brings back the song on screen, with the same instruments.
@@ -43,6 +45,7 @@ pip install -r requirements.txt
 python main.py                                  # a quick adventure loop
 python main.py --style battle --key E --seed 7  # the same battle loop every time
 python main.py --style ambient --seconds 300    # a full piece of about 5 minutes
+python main.py --sections theme episode-1 theme episode-2 # a long loop, with the sections that you choose
 python main.py --style calm --sound modern      # a softer sound, with pads and drums
 python main.py --sound modern --mute drums lead # only the harmony, bass and pads
 python main.py --seed 7 --output song.mp3       # a small file
@@ -61,9 +64,10 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 | `scale` | set by the style | `major`, `minor`, `major_pentatonic`, `minor_pentatonic` |
 | `tempo` | set by the style | 40 to 240 beats per minute |
 | `seconds` | a 16-bar loop | 30 to 600, approximate |
+| `sections` | set by `seconds` | `intro`, `theme`, `episode-1`, `episode-2` ... and `ending`, which can only be the last one. Up to 600 seconds |
 | `seed` | random | 0 to 2147483647 |
 
-The same seed and options always give the same song. Changing only the key or the tempo of a loop keeps its melody.
+The same seed and options always give the same song. Changing only the key, the tempo or the sections keeps the melody.
 
 There are four sounds, and any song can be made in all of them:
 
@@ -85,7 +89,7 @@ curl -o song.wav http://127.0.0.1:8000/songs/<song_id>.wav
 curl -o song.json http://127.0.0.1:8000/songs/<song_id>.json
 ```
 
-The API takes `mute` as a list, such as `["drums"]`. The JSON file holds every note of the song, also those of instruments that are muted or that its sound leaves out. Change the ending to `.ogg`, `.mp3`, `.mid` or `.zip` for the other formats, which are made when you ask for them. `GET /options` lists every style, sound, instrument, key and scale. `POST /generate` still makes a melody of random notes.
+The API takes `mute` and `sections` as lists, such as `["drums"]`. The JSON file holds every note of the song, also those of instruments that are muted or that its sound leaves out. Change the ending to `.ogg`, `.mp3`, `.mid` or `.zip` for the other formats, which are made when you ask for them. `GET /options` lists every style, sound, instrument, key, scale and kind of section. `POST /generate` still makes a melody of random notes.
 
 Songs are saved in `backend/generated_melodies/songs`. When they take more than 500 MB, the oldest are deleted.
 

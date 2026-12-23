@@ -1,6 +1,6 @@
 import pytest
 
-from app.composer import compose_song
+from app.composer import SECTION_BARS, compose_song
 from app.notes import SEMITONES, note_name, note_to_frequency
 from app.styles import STYLES
 from app.theory import SCALES, scale_mode
@@ -89,6 +89,41 @@ def test_full_piece_length(style, seconds):
     half_section = 4 * 4 * 60 / song.tempo
     assert abs(song.seconds - seconds) <= half_section
 
+def test_chosen_sections():
+    """
+    Test that a piece has the chosen sections, and that the usual ones make the usual piece.
+    """
+    song = compose_song("battle", sections=["episode-2", "theme", "intro", "theme"], seed=5)
+    assert [section.name for section in song.sections] == ["episode 2", "theme", "intro", "theme"]
+    assert [len(section.chords) for section in song.sections] == [SECTION_BARS[kind] for kind in ("episode", "theme", "intro", "theme")]
+    assert song.is_loop
+
+    piece = compose_song("battle", seconds=60, seed=5)
+    names = [section.name.replace(" ", "-") for section in piece.sections]
+    assert compose_song("battle", sections=names, seed=5) == piece
+    assert not piece.is_loop
+
+def test_sections_keep_their_music():
+    """
+    Test that a section sounds the same when others are added, moved or removed.
+    """
+    whole = compose_song("calm", sections=["intro", "theme", "episode-1", "theme", "episode-2", "ending"], seed=5)
+    intro, theme, first, varied, second, ending = whole.sections
+    other = compose_song("calm", sections=["episode-2", "theme", "episode-3", "episode-1", "theme", "episode-2"], seed=5)
+    assert other.sections == [second, theme, other.sections[2], first, varied, second]
+    assert compose_song("calm", sections=["ending"], seed=5).sections == [ending]
+    assert compose_song("calm", seed=5).sections[0].tracks["lead"] == theme.tracks["lead"]
+
+@pytest.mark.parametrize("sections", [
+    [], ["solo"], ["episode"], ["episode-0"], ["Theme"], ["ending", "theme"], ["ending", "ending"], ["theme"] * 100,
+])
+def test_wrong_sections(sections):
+    """
+    Test that sections that cannot make a piece raise a clear ValueError.
+    """
+    with pytest.raises(ValueError, match="sections must"):
+        compose_song(sections=sections, seed=1)
+
 def test_drums_follow_the_song():
     """
     Test that drums wait for the theme and stop on the last chord, and that ambient has none.
@@ -136,11 +171,11 @@ def test_notes_can_be_played():
 
 @pytest.mark.parametrize("options", [
     {"tempo": 0}, {"tempo": 500}, {"seconds": 5}, {"seconds": 5000}, {"seed": -1}, {"seed": 2 ** 31},
-    {"style": "loud"}, {"key": "H"}, {"scale": "loud"},
+    {"style": "loud"}, {"key": "H"}, {"scale": "loud"}, {"sections": ["theme"], "seconds": 60},
 ])
 def test_wrong_options(options):
     """
     Test that an unknown or impossible option raises a clear ValueError.
     """
-    with pytest.raises(ValueError, match=f"{next(iter(options))} must be"):
+    with pytest.raises(ValueError, match=f"{next(iter(options))} must"):
         compose_song(**options)

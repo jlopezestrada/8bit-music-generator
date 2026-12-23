@@ -1,10 +1,13 @@
 import { getOptions, headerLink, makeFile, makeSong, slowText } from "./generator.js";
 import { Player } from "./player.js";
 import { Roll } from "./roll.js";
+import { SectionEditor } from "./sections.js";
 
 const MAX_SEED = 2 ** 31 - 1;
 const BEATS_PER_BAR = 4;
-const PARAMS = ["style", "sound", "mute", "seconds", "key", "scale", "tempo", "seed"];
+const MAX_WHOLE = 64; // beats of the longest song that is drawn whole
+const MAX_GAPLESS = 300; // seconds of the longest loop that is kept in memory
+const PARAMS = ["style", "sound", "mute", "seconds", "sections", "key", "scale", "tempo", "seed"];
 const NUMBERS = ["seconds", "tempo", "seed"];
 const INSTRUMENTS = [
   { id: "lead", name: "Lead", color: "--lead", tracks: ["lead"] },
@@ -21,6 +24,9 @@ const roll = new Roll($("roll"), INSTRUMENTS);
 let options;
 let current; // the song on screen: { params, song, sections, beats, instruments }
 let wanted; // the options of the latest song asked for, which can still be on its way
+let editor;
+let edited = false; // whether the sections changed since the last song
+let keepOnce = false; // whether to keep the melody only for the next song
 let latestRequest = 0;
 let drawnTime;
 
@@ -74,6 +80,15 @@ function buildForm() {
   [$("tempo").min, $("tempo").max] = options.tempo;
   [$("seconds").min, $("seconds").max] = options.seconds;
 
+  editor = new SectionEditor($("section-list"), $("section-tools").querySelectorAll("button"), options.sections, () => {
+    // Someone who starts to change the sections of a song wants the same song.
+    const sameStyle = current && selected("style") === current.song.style;
+    if (sameStyle && !edited && !$("keep").checked) $("keep").checked = keepOnce = true;
+    edited = true;
+    showLength();
+  });
+
+  $("keep").addEventListener("change", () => { keepOnce = false; });
   $("form").addEventListener("input", showLength);
   $("form").addEventListener("change", (event) => {
     // Another style or scale makes another melody.
@@ -96,8 +111,22 @@ function choice(name, value, label, details) {
 }
 
 function showLength() {
-  $("seconds-field").hidden = selected("length") === "loop";
+  $("seconds-field").hidden = selected("length") !== "full";
   $("seconds-text").value = clock(Number($("seconds").value)) + " minutes";
+
+  $("sections-field").hidden = selected("length") !== "own";
+  const [slowest, fastest] = expectedTempo();
+  const barSeconds = (tempo) => BEATS_PER_BAR * 60 / tempo;
+  editor.maxBars = Math.floor(options.seconds[1] / barSeconds(slowest));
+  const length = `${editor.bars} bars, about ${clock(editor.bars * barSeconds((slowest + fastest) / 2))} minutes.`;
+  const end = editor.names.at(-1) === "ending" ? "Without the ending, it is a loop." : "It has no ending, so it is a loop.";
+  $("sections-text").textContent = `${length} ${end}`;
+}
+
+// The range of the tempo of the next song.
+function expectedTempo() {
+  const tempo = Number($("tempo").value) || ($("keep").checked && current.song.tempo);
+  return tempo ? [tempo, tempo] : options.styles[selected("style")].tempo;
 }
 
 function readForm() {
@@ -105,6 +134,7 @@ function readForm() {
     style: selected("style"),
     sound: selected("sound"),
     seconds: selected("length") === "full" ? $("seconds").value : "",
+    sections: selected("length") === "own" ? editor.names.join(",") : "",
     key: $("key").value,
     scale: $("scale").value,
     tempo: $("tempo").value,
@@ -114,8 +144,9 @@ function readForm() {
 function fillForm(params) {
   select("style", params.style);
   select("sound", params.sound);
-  select("length", params.seconds ? "full" : "loop");
+  select("length", params.sections ? "own" : params.seconds ? "full" : "loop");
   if (params.seconds) $("seconds").value = params.seconds;
+  if (params.sections || params.seconds) editor.names = current.sections.map(({ name }) => name.replace(" ", "-"));
   for (const name of ["key", "scale", "tempo"]) $(name).value = params[name] ?? "";
   showLength();
 }
@@ -127,6 +158,8 @@ function submit(event) {
   event.preventDefault();
   const { seed, mute } = $("keep").checked ? current.params : { seed: Math.floor(Math.random() * (MAX_SEED + 1)) };
   openSong({ ...readForm(), seed, mute });
+  if (keepOnce) $("keep").checked = keepOnce = false;
+  edited = false;
 }
 
 function changeSound(sound) {
@@ -169,6 +202,7 @@ async function openLink() {
   const body = Object.fromEntries(PARAMS.filter((name) => name in params).map((name) =>
     [name, NUMBERS.includes(name) ? Number(params[name]) : params[name]]));
   body.mute = mutedIn(params);
+  if (params.sections) body.sections = params.sections.split(",");
 
   const id = ++latestRequest;
   const notes = (of) => linkTo({ ...of, sound: "", mute: "" });
@@ -183,7 +217,8 @@ async function openLink() {
     // Another request can arrive while this one loads, and it has to find the song playing.
     const position = sameSong ? player.time : 0;
     const play = player.playing || !sameSong;
-    await player.load(audio, { isLoop: !params.seconds, loop: $("loop").checked });
+    const isLoop = song.sections.at(-1).name !== "ending";
+    await player.load(audio, { gapless: isLoop && song.seconds <= MAX_GAPLESS, loop: $("loop").checked });
     player.seek(position);
     if (play) await player.play();
     if (id !== latestRequest) return;
@@ -322,7 +357,7 @@ function drawFrame() {
   const playing = current.sections.findIndex((section) => beat < section.end);
   const index = playing < 0 ? current.sections.length - 1 : playing; // the last chord can ring on
   [...$("sections").children].forEach((element, i) => element.classList.toggle("current", i === index));
-  roll.draw(beat, index, !current.params.seconds);
+  roll.draw(beat, index, current.beats <= MAX_WHOLE);
 }
 
 // Helpers

@@ -30,7 +30,7 @@ def test_demo_makes_the_same_files(extension):
     else:
         assert contents == file.getvalue()
 
-@pytest.mark.parametrize("params", ['{"sound": "loud"}', '{"mute": ["piano"]}', '{"style": "loud"}', '{"tempo": 1000}'])
+@pytest.mark.parametrize("params", ['{"sound": "loud"}', '{"mute": ["piano"]}', '{"style": "loud"}', '{"tempo": 1000}', '{"sections": ["solo"]}'])
 def test_demo_rejects_wrong_options(params):
     """
     Test that wrong options, such as those of a mistyped link, give a clear error.
@@ -52,7 +52,7 @@ def test_build(tmp_path):
     """
     site = tmp_path / "site"
     build(site)
-    for name in ("index.html", "app.js", "worker.js", "mp3.js", "options.json"):
+    for name in ("index.html", "app.js", "sections.js", "worker.js", "mp3.js", "options.json"):
         assert (site / name).exists()
     assert "/songs" not in (site / "generator.js").read_text() # it does not use the API
 

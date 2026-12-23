@@ -4,7 +4,7 @@ const SEMITONES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "
 const DRUMS = ["hat", "snare", "kick"]; // from top to bottom
 const BEATS_PER_BAR = 4;
 const HEADER = 22; // pixels for the names of the chords
-const WIDE = 700; // pixels from which a whole loop fits on screen
+const WIDE = 700; // pixels from which a whole short song fits on screen
 
 export class Roll {
   #canvas;
@@ -35,7 +35,8 @@ export class Roll {
     this.#muted = instruments;
   }
 
-  draw(beat, index, isLoop) {
+  // Draws the section with the given index, or the whole song if it is short.
+  draw(beat, index, isShort) {
     const { clientWidth: width, clientHeight: height } = this.#canvas;
     const scale = window.devicePixelRatio || 1;
     this.#canvas.width = Math.round(width * scale);
@@ -44,7 +45,7 @@ export class Roll {
     context.scale(scale, scale);
 
     const colors = getComputedStyle(this.#canvas);
-    const shown = isLoop && width >= WIDE ? this.#sections : [this.#sections[index]];
+    const shown = isShort && width >= WIDE ? this.#sections : [this.#sections[index]];
     const start = shown[0].start;
     const x = (at) => (at - start) / (shown.at(-1).end - start) * width;
 

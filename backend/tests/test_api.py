@@ -152,6 +152,17 @@ def test_mute_instruments(client):
     scores = [client.get(either["score_url"]).json() for either in (whole, song)]
     assert scores[0]["sections"] == scores[1]["sections"]
 
+def test_choose_sections(client):
+    """
+    Test that a piece has the sections of the request, and that a wrong list explains why.
+    """
+    song = client.post("/songs", json={"sections": ["theme", "episode-1", "theme"], "seed": 7}).json()
+    assert [section["name"] for section in song["sections"]] == ["theme", "episode 1", "theme"]
+
+    wrong = client.post("/songs", json={"sections": ["ending", "theme"]})
+    assert wrong.status_code == 422
+    assert "ending in the last place" in wrong.json()["detail"][0]["msg"]
+
 def test_create_song_uses_defaults(client):
     """
     Test that an empty request returns a song that its seed can repeat.
@@ -168,6 +179,8 @@ def test_create_song_uses_defaults(client):
     {"tempo": 0},
     {"seconds": 5},
     {"seconds": 3600},
+    {"seconds": 60, "sections": ["theme"]},
+    {"sections": []},
     {"seed": -1},
     {"mute": ["piano"]},
     {"mute": ["lead", "harmony", "bass"]}, # nothing left to play
@@ -188,11 +201,14 @@ def test_melody_has_no_score(client):
 
 def test_options_can_all_be_used(client):
     """
-    Test that every style, sound, instrument, key and scale in the list makes a song.
+    Test that every style, sound, instrument, key, scale and section in the list makes a song.
     """
     options = client.get("/options").json()
     for instrument in options["instruments"]:
         assert client.post("/songs", json={"mute": [instrument], "seed": 1}).json()["mute"] == [instrument]
+    for kind in options["sections"]:
+        name = "episode-1" if kind == "episode" else kind
+        assert len(client.post("/songs", json={"sections": [name], "seed": 1}).json()["sections"]) == 1
     choices = [("style", options["styles"]), ("sound", options["sounds"]), ("key", options["keys"]), ("scale", options["scales"])]
     for name, values in choices:
         for value in values:
@@ -206,6 +222,6 @@ def test_web_player_is_served(client):
     page = client.get("/")
     assert page.status_code == 200
     assert "8-bit music generator" in page.text
-    for file in ("app.js", "generator.js", "player.js", "roll.js", "style.css"):
+    for file in ("app.js", "generator.js", "player.js", "roll.js", "sections.js", "style.css"):
         assert client.get(f"/{file}").status_code == 200
     assert client.get("/docs").status_code == 200

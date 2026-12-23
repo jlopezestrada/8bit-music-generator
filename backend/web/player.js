@@ -1,5 +1,5 @@
-// Plays a song. Short loops use the Web Audio API, which repeats them without a gap.
-// Full pieces use an audio element, which does not need to hold the whole song in memory.
+// Plays a song. Loops use the Web Audio API, which repeats them without a gap. The others
+// use an audio element, which does not need to hold the whole song in memory.
 
 export class Player {
   #audio = new Audio();
@@ -11,7 +11,7 @@ export class Player {
   #loop = true;
   #url;
 
-  async load(blob, { isLoop, loop }) {
+  async load(blob, { gapless, loop }) {
     this.pause();
     this.#pausedAt = 0;
     this.#loop = loop;
@@ -19,7 +19,7 @@ export class Player {
     URL.revokeObjectURL(this.#url);
     this.#url = undefined;
 
-    if (isLoop) {
+    if (gapless) {
       this.#context ??= new AudioContext();
       this.#buffer = await this.#context.decodeAudioData(await blob.arrayBuffer());
     } else {
