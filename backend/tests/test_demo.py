@@ -7,8 +7,9 @@ from zipfile import ZipFile
 import pytest
 
 from app.composer import compose_song
+from app.effects import EFFECTS, make_effect, write_effect
 from app.export import WRITERS
-from demo.browser import make_file, make_song
+from demo.browser import make_effect_file, make_effects_file, make_file, make_song
 from demo.build import build
 
 @pytest.mark.parametrize("extension", ["wav", "mid", "zip"])
@@ -46,13 +47,22 @@ def test_demo_mutes_instruments():
     assert {"lead", "bass", "kick"} <= set(song["sections"][0]["tracks"])
     assert ZipFile(BytesIO(make_file(song["song_id"], "zip"))).namelist() == ["lead.wav", "harmony.wav"]
 
+def test_demo_makes_sound_effects():
+    """
+    Test that the demo makes the same effects as the API and the command line.
+    """
+    file = BytesIO()
+    write_effect(make_effect("coin", 5, key="E"), file, ".wav")
+    assert bytes(make_effect_file("coin", '{"seed": 5, "key": "E"}')) == file.getvalue()
+    assert len(ZipFile(BytesIO(make_effects_file('{"seed": 5}'))).namelist()) == len(EFFECTS)
+
 def test_build(tmp_path):
     """
     Test that the site has all its files, and that its Python code needs only numpy.
     """
     site = tmp_path / "site"
     build(site)
-    for name in ("index.html", "app.js", "sections.js", "worker.js", "mp3.js", "options.json"):
+    for name in ("index.html", "effects.html", "app.js", "effects.js", "sections.js", "worker.js", "mp3.js", "options.json"):
         assert (site / name).exists()
     assert "/songs" not in (site / "generator.js").read_text() # it does not use the API
 
@@ -63,9 +73,10 @@ import sys
 sys.path.insert(0, sys.argv[1])
 sys.modules.update(dict.fromkeys(["cffi", "fastapi", "pydantic", "scipy", "soundfile"])) # cannot be imported
 import mido
-from demo.browser import make_file, make_song
+from demo.browser import make_effect_file, make_file, make_song
 assert mido.__file__.startswith(sys.argv[1])
 make_song('{"sound": "modern"}')
 assert len(make_file(0, "wav")) > 1_000_000 and len(make_file(0, "mid")) > 1000
+assert len(make_effect_file("coin", "{}")) > 1000
 """
     subprocess.run([sys.executable, "-I", "-c", code, tmp_path / "python"], check=True)

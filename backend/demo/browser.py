@@ -1,11 +1,12 @@
 """
-Makes songs inside a web page. worker.js calls these functions.
+Makes songs and sound effects inside a web page. worker.js calls these functions.
 """
 import json
 from dataclasses import asdict
 from io import BytesIO
 
 from app.composer import compose_song
+from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import SOUNDS, WRITERS, mute
 
 songs = [] # every (song, sound) made in this visit
@@ -42,4 +43,33 @@ def make_file(song_id: int, extension: str) -> memoryview:
     song, sound = songs[song_id]
     file = BytesIO()
     WRITERS[f".{extension}"](song, file, sound)
+    return file.getbuffer()
+
+def make_effect_file(kind: str, params: str) -> memoryview:
+    """
+    Make the WAV file of a sound effect.
+
+    Args:
+        kind (str): Name of the effect.
+        params (str): Other options of make_effect, as JSON.
+
+    Returns:
+        memoryview: Contents of the file.
+    """
+    file = BytesIO()
+    write_effect(make_effect(kind, **json.loads(params)), file, ".wav")
+    return file.getbuffer()
+
+def make_effects_file(params: str) -> memoryview:
+    """
+    Make a ZIP with a WAV file of every kind of sound effect.
+
+    Args:
+        params (str): Other options of make_effect, as JSON.
+
+    Returns:
+        memoryview: Contents of the file.
+    """
+    file = BytesIO()
+    write_effects([make_effect(kind, **json.loads(params)) for kind in EFFECTS], file)
     return file.getbuffer()

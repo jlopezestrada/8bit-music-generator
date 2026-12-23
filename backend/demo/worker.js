@@ -13,7 +13,7 @@ const QUALITY = {
 const WAV_HEADER = 44; // bytes
 const BLOCK = 44100; // samples encoded at a time
 
-const actions = { makeSong, makeFile };
+const actions = { makeSong, makeFile, makeEffect, makeEffects };
 const generator = start();
 generator.catch(() => {}); // each call below reports the problem
 let lastWav = {}; // to not make it again for the MP3 and OGG files
@@ -52,12 +52,25 @@ async function makeFile(browser, songId, extension) {
 
 function readFile(browser, songId, extension) {
   if (extension === "wav" && lastWav.songId === songId) return lastWav.file;
-  const contents = run(() => browser.make_file(songId, extension));
+  const file = toBlob(run(() => browser.make_file(songId, extension)), extension);
+  if (extension === "wav") lastWav = { songId, file };
+  return file;
+}
+
+async function makeEffect(browser, kind, options, extension) {
+  const file = toBlob(run(() => browser.make_effect_file(kind, JSON.stringify(options))), "wav");
+  return extension in QUALITY ? encode(file, extension) : file;
+}
+
+function makeEffects(browser, options) {
+  return toBlob(run(() => browser.make_effects_file(JSON.stringify(options))), "zip");
+}
+
+function toBlob(contents, extension) {
   const view = contents.getBuffer();
   const file = new Blob([view.data], { type: TYPES[extension] });
   view.release();
   contents.destroy();
-  if (extension === "wav") lastWav = { songId, file };
   return file;
 }
 

@@ -1,9 +1,9 @@
 # 8bit-music-generator
-Python-based 8-bit music generator. It composes quick tunes, and longer pieces for games or ambient music.
+Python-based 8-bit music generator. It composes quick tunes, and longer pieces for games or ambient music, and makes sound effects.
 
 ## Try the demo
 
-The public demo at https://jlopezestrada.github.io/8bit-music-generator/ is the web player with the generator inside, so songs are made in your browser and nothing is sent to a server. The first song downloads about 9 MB of Python from jsDelivr. The demo makes pieces of up to 3 minutes. For longer ones, run the generator on your computer as shown below.
+The public demo at https://jlopezestrada.github.io/8bit-music-generator/ is the web player with the generator inside, so songs and effects are made in your browser and nothing is sent to a server. The first song downloads about 9 MB of Python from jsDelivr. The demo makes pieces of up to 3 minutes. For longer ones, run the generator on your computer as shown below.
 
 ## Use the web player
 
@@ -35,6 +35,8 @@ Open http://127.0.0.1:8000, pick a style and press **Make a song**. You can list
 The buttons under **Instruments** switch each instrument on and off, for example to make a version without drums. The downloads have the instruments that you hear.
 
 The address of the page always brings back the song on screen, with the same instruments.
+
+**Sound effects** has its own page, with jumps, coins, power-ups, lasers, explosions, hits, menu clicks and errors. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
 
 ## Use the command line
 
@@ -76,6 +78,16 @@ There are four sounds, and any song can be made in all of them:
 - `arcade` is the console sound with more channels, like some game cartridges had: the lead slides into long notes and has an echo, and the chords play as fast arpeggios, in mono.
 - `modern` uses softer instruments and adds pads, drums, echo and reverb, in stereo.
 
+`effects.py` makes sound effects, and saves them in `backend/generated_melodies/effects`:
+
+```bash
+python effects.py                               # one of each kind
+python effects.py coin jump --seed 5 --key E    # another variation, to use with a song in E
+python effects.py laser --pitch -4 --length 1.5 --format ogg
+```
+
+The kinds are `jump`, `coin`, `powerup`, `laser`, `explosion`, `hit`, `click` and `error`. The same seed and options always give the same effect.
+
 ## Use the API
 
 The web player and the API run together, as shown above. Create a song with the options in the table, then download it from the URLs in the response:
@@ -93,16 +105,24 @@ The API takes `mute` and `sections` as lists, such as `["drums"]`. The JSON file
 
 Songs are saved in `backend/generated_melodies/songs`. When they take more than 500 MB, the oldest are deleted.
 
+Sound effects need only one request. They take the same options as `effects.py`, and end in `.wav`, `.ogg` or `.mp3`:
+
+```bash
+curl -o coin.wav "http://127.0.0.1:8000/effects/coin.wav?seed=5&key=E"
+curl -o effects.zip "http://127.0.0.1:8000/effects.zip?seed=5" # one of each kind
+```
+
 The interactive documentation is at http://127.0.0.1:8000/docs.
 
-## How a song is made
+## How it works
 
 1. `app/composer.py` writes the song: a key, chords, a theme that returns, and contrasting parts. `app/styles.py` sets the character of each style and `app/theory.py` holds the scales and chords.
 2. `app/synth.py`, `app/console.py`, `app/arcade.py` or `app/modern.py` plays it, depending on the sound.
 3. `app/export.py` saves it as WAV, OGG, MP3 or separate tracks. `app/midi.py` writes the MIDI file.
-4. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`.
+4. `app/effects.py` makes the sound effects, with the channels of the console sound.
+5. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`.
 
-To add a style, add an entry to `STYLES` in `app/styles.py`, and it also appears in the web player. To change the modern instruments, edit `INSTRUMENTS` in `app/modern.py`.
+To add a style, add an entry to `STYLES` in `app/styles.py`, and it also appears in the web player. To change the modern instruments, edit `INSTRUMENTS` in `app/modern.py`. To add a sound effect, add an entry to `EFFECTS` in `app/effects.py`.
 
 ## Publish the demo
 
