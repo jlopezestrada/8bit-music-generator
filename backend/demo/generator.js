@@ -1,7 +1,7 @@
-// Makes songs inside the browser, in place of web/generator.js, which asks the API.
+// Makes songs and sound effects inside the browser, in place of web/generator.js, which asks the API.
 
 export const headerLink = { text: "Source code", href: "https://github.com/jlopezestrada/8bit-music-generator" };
-export const slowText = "Still making your song. The first one takes longer, and so do long pieces…";
+export const slowText = "Still working. The first time takes longer, and so do long pieces…";
 
 const worker = new Worker("worker.js", { type: "module" });
 const waiting = new Map(); // the calls without an answer yet, by their number
@@ -29,6 +29,14 @@ export async function makeSong(params) {
 
 export function makeFile(song, extension) {
   return call("makeFile", song.song_id, extension);
+}
+
+export function makeEffect(kind, options, extension) {
+  return call("makeEffect", kind, options, extension);
+}
+
+export function makeEffects(options) {
+  return call("makeEffects", options);
 }
 
 function call(name, ...args) {

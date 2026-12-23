@@ -93,7 +93,7 @@ def play_note(track: str, pitch: str, samples: int, slide_from: str | None = Non
         wave = _noise(samples, period=5 if track == "snare" else 2) * volume_steps(ENVELOPES[track], samples)
     elif track == "bass":
         # The triangle channel has no volume control: it only turns on and off.
-        wave = _tone(_triangle, note_to_frequency(pitch), samples) * volume_steps((LEVELS,), samples)
+        wave = _tone(triangle, note_to_frequency(pitch), samples) * volume_steps((LEVELS,), samples)
     else:
         slide = np.log2(note_to_frequency(slide_from) / note_to_frequency(pitch)) if slide_from else 0
         wave = _tone(pulse(DUTIES[track]), note_to_frequency(pitch), samples, track == "lead", slide)
@@ -119,7 +119,7 @@ def _tone(harmonics: Callable, frequency: float, samples: int, vibrato: bool = F
         cycles = np.cumsum(frequency * 2 ** (cents / 1200)) / SAMPLE_RATE
     return play_table(wave_table(harmonics, frequency), cycles)
 
-def _triangle(numbers: np.ndarray) -> np.ndarray:
+def triangle(numbers: np.ndarray) -> np.ndarray:
     """
     Get the harmonics of the triangle channel, which moves in 32 visible steps.
     """
@@ -146,7 +146,7 @@ def _kick(samples: int) -> np.ndarray:
     frequencies = np.array([220, 160, 115, 85, 65, 52, 45])
     ticks = np.arange(samples) // TICK
     frequency = frequencies[np.minimum(ticks, len(frequencies) - 1)]
-    wave = play_table(wave_table(_triangle, 220), np.cumsum(frequency) / SAMPLE_RATE)
+    wave = play_table(wave_table(triangle, 220), np.cumsum(frequency) / SAMPLE_RATE)
     return wave * volume_steps((15, 15, 13, 11, 8, 5, 2, 0), samples)
 
 def _noise(samples: int, period: int) -> np.ndarray:
@@ -154,11 +154,11 @@ def _noise(samples: int, period: int) -> np.ndarray:
     Play the noise channel. A lower period gives a brighter noise.
     """
     steps = np.arange(samples) * (CPU_HZ / NOISE_PERIODS[period] / SAMPLE_RATE)
-    bits = _noise_bits()
+    bits = noise_bits()
     return bits[steps.astype(int) % len(bits)]
 
 @cache
-def _noise_bits() -> np.ndarray:
+def noise_bits() -> np.ndarray:
     """
     Get the repeating random pattern that the NES makes with a 15-bit shift register.
     """

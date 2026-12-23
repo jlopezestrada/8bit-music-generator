@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sound effects – 8-bit music generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23c9372c' d='M3 0h4v2H4v4H3z'/><path fill='%2322242b' d='M1 5h3v3H1z'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>8-bit music generator</h1>
+    <nav>
+      <a href="index.html">Songs</a>
+      <a href="effects.html" aria-current="page">Sound effects</a>
+      <a id="link"></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="screen" aria-label="Player">
+      <div class="title">
+        <h2 id="effect-title">No effect yet</h2>
+        <p id="effect-details">Press one below. Each press makes a new one.</p>
+      </div>
+      <div id="player" hidden>
+        <canvas id="wave" class="wave" role="img" aria-label="Loudness of the effect over time"></canvas>
+        <div class="transport">
+          <button id="play" type="button" class="play">Play</button>
+          <button id="share" type="button" class="action">Copy link</button>
+        </div>
+        <h3>Download</h3>
+        <div id="downloads" class="downloads effect-downloads">
+          <button type="button" class="action" value="wav"><b>WAV</b><small>Full quality</small></button>
+          <button type="button" class="action" value="ogg"><b>OGG</b><small>Small, for games</small></button>
+          <button type="button" class="action" value="mp3"><b>MP3</b><small>Small, plays anywhere</small></button>
+          <button type="button" class="action" value="zip"><b>Whole set</b><small>One WAV of each kind</small></button>
+        </div>
+      </div>
+    </section>
+
+    <form id="form">
+      <fieldset>
+        <legend>Make an effect</legend>
+        <div id="kinds" class="choices sounds pads"></div>
+      </fieldset>
+      <p id="status" role="status"></p>
+
+      <fieldset>
+        <legend>Change it</legend>
+        <label class="slider"><span>Pitch: <output id="pitch-text"></output></span> <input id="pitch" type="range" value="0"></label>
+        <label class="slider"><span>Length: <output id="length-text"></output></span> <input id="length" type="range" step="0.1" value="1"></label>
+        <label class="slider"><span>Key, to match a song</span> <select id="key"><option value="">Any</option></select></label>
+      </fieldset>
+    </form>
+
+    <section id="recent" class="recent" hidden>
+      <h2>Effects from this visit</h2>
+      <ul id="recent-list"></ul>
+    </section>
+  </main>
+
+  <script src="effects.js" type="module"></script>
+</body>
+</html>

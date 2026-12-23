@@ -1,9 +1,9 @@
-import { getOptions, headerLink, makeFile, makeSong, slowText } from "./generator.js";
+import { getOptions, makeFile, makeSong, slowText } from "./generator.js";
+import { $, addRecent, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, title } from "./page.js";
 import { Player } from "./player.js";
 import { Roll } from "./roll.js";
 import { SectionEditor } from "./sections.js";
 
-const MAX_SEED = 2 ** 31 - 1;
 const BEATS_PER_BAR = 4;
 const MAX_WHOLE = 64; // beats of the longest song that is drawn whole
 const MAX_GAPLESS = 300; // seconds of the longest loop that is kept in memory
@@ -17,7 +17,6 @@ const INSTRUMENTS = [
   { id: "drums", name: "Drums", color: "--drums", tracks: ["kick", "snare", "hat"] },
 ];
 
-const $ = (id) => document.getElementById(id);
 const player = new Player();
 const roll = new Roll($("roll"), INSTRUMENTS);
 
@@ -33,8 +32,7 @@ let drawnTime;
 start();
 
 async function start() {
-  $("link").textContent = headerLink.text;
-  $("link").href = headerLink.href;
+  showHeaderLink();
   try {
     options = await getOptions();
   } catch (error) {
@@ -47,7 +45,7 @@ async function start() {
   $("seek").addEventListener("input", () => player.seek(Number($("seek").value)));
   $("loop").addEventListener("change", () => player.setLoop($("loop").checked));
   $("share").addEventListener("click", copyLink);
-  for (const button of $("downloads").children) button.addEventListener("click", () => download(button));
+  for (const button of $("downloads").children) button.addEventListener("click", () => downloadSong(button));
   window.addEventListener("hashchange", openLink);
   window.addEventListener("resize", drawFrame);
   if (location.hash.length > 1) openLink();
@@ -156,7 +154,7 @@ function fillForm(params) {
 
 function submit(event) {
   event.preventDefault();
-  const { seed, mute } = $("keep").checked ? current.params : { seed: Math.floor(Math.random() * (MAX_SEED + 1)) };
+  const { seed, mute } = $("keep").checked ? current.params : { seed: randomSeed() };
   openSong({ ...readForm(), seed, mute });
   if (keepOnce) $("keep").checked = keepOnce = false;
   edited = false;
@@ -267,7 +265,11 @@ function showSong(params, song) {
 
   roll.load(sections, options.sounds[song.sound].tracks);
   showInstruments();
-  addRecent(name, song);
+
+  // The list has each song once, with the instruments that it had the last time.
+  addRecent(linkTo({ ...current.params, mute: "" }), linkTo(current.params),
+    `${name}, ${soundTitle(song.sound)} sound, ${clock(song.seconds)}, seed ${song.seed}`);
+  $("effects-link").href = "effects.html#" + new URLSearchParams({ key: song.key });
 }
 
 function showInstruments() {
@@ -282,23 +284,6 @@ function showInstruments() {
   drawFrame();
 }
 
-// The list has each song once, with the instruments that it had the last time.
-function addRecent(name, song) {
-  const list = $("recent-list");
-  const id = linkTo({ ...current.params, mute: "" });
-  let anchor = [...list.querySelectorAll("a")].find((other) => other.dataset.song === id);
-  if (!anchor) {
-    anchor = document.createElement("a");
-    anchor.dataset.song = id;
-    anchor.textContent = `${name}, ${soundTitle(song.sound)} sound, ${clock(song.seconds)}, seed ${song.seed}`;
-    const element = document.createElement("li");
-    element.append(anchor);
-    list.prepend(element);
-  }
-  anchor.href = linkTo(current.params);
-  $("recent").hidden = list.children.length < 2;
-}
-
 // Playing
 
 async function togglePlay() {
@@ -306,38 +291,11 @@ async function togglePlay() {
   else await player.play();
 }
 
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    $("share").textContent = "Copied";
-  } catch {
-    $("share").textContent = "Copy it from the address bar";
-  }
-  setTimeout(() => { $("share").textContent = "Copy link"; }, 2500);
-}
-
-// Most files are made on request, which takes a while for a long piece.
-async function download(button) {
+function downloadSong(button) {
   const { song, params } = current;
   const without = mutedIn(params).map((id) => `no-${id}`);
-  const details = button.querySelector("small");
-  const text = details.textContent;
-  details.textContent = "Preparing…";
-  button.disabled = true;
-  try {
-    const file = await makeFile(song, button.value);
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = `${[song.style, song.seed, song.sound, ...without].join("-")}.${button.value}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    showStatus("");
-  } catch (error) {
-    showError(error);
-  } finally {
-    details.textContent = text;
-    button.disabled = false;
-  }
+  const name = `${[song.style, song.seed, song.sound, ...without].join("-")}.${button.value}`;
+  download(button, name, () => makeFile(song, button.value));
 }
 
 function update() {
@@ -362,17 +320,6 @@ function drawFrame() {
 
 // Helpers
 
-function showStatus(text) {
-  $("status").classList.remove("error");
-  $("status").textContent = text;
-}
-
-function showError(error) {
-  $("status").classList.add("error");
-  $("status").textContent = error.message;
-  $("status").scrollIntoView({ block: "nearest" });
-}
-
 function selected(name) {
   return document.querySelector(`[name=${name}]:checked`).value;
 }
@@ -384,10 +331,6 @@ function select(name, value) {
 
 function words(name) {
   return name.replaceAll("_", " ");
-}
-
-function title(text) {
-  return text[0].toUpperCase() + text.slice(1);
 }
 
 function soundTitle(name) {

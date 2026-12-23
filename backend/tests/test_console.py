@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from app.composer import compose_song
-from app.console import TICK, VOLUMES, _noise_bits, render_console
+from app.console import TICK, VOLUMES, noise_bits, render_console
 from app.song import Note, Section, Song
 from app.styles import STYLES
 from app.synth import SAMPLE_RATE
@@ -46,6 +46,6 @@ def test_noise_pattern():
     """
     Test that the noise repeats after 32,767 steps, with one more on than off.
     """
-    bits = _noise_bits()
+    bits = noise_bits()
     assert len(bits) == 32767
     assert abs(bits.sum()) == 1

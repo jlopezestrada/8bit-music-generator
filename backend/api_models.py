@@ -3,17 +3,18 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.composer import MAX_SECONDS, MAX_SEED, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO
+from app.effects import MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
 from app.notes import SEMITONES
 from app.song import PARTS
 from app.styles import STYLES
 from app.theory import SCALES
 
-MAX_LENGTH = 500 # notes, about 5 minutes of music on average
+MAX_NOTES = 500 # notes, about 5 minutes of music on average
 MAX_OCTAVE = 8 # higher octaves go beyond what a 44.1 kHz file can hold
 
 class MelodyRequest(BaseModel):
-    length: int = Field(default=50, ge=1, le=MAX_LENGTH)
+    length: int = Field(default=50, ge=1, le=MAX_NOTES)
     start_octave: int = Field(default=3, ge=0, le=MAX_OCTAVE)
     end_octave: int = Field(default=5, ge=0, le=MAX_OCTAVE)
 
@@ -73,3 +74,11 @@ class SongResponse(BaseModel):
     mp3_url: str
     midi_url: str
     tracks_url: str
+
+class EffectRequest(BaseModel):
+    seed: int = Field(default=0, ge=0, le=MAX_SEED, description="Each number gives another variation")
+    key: Literal[*SEMITONES] | None = Field(
+        default=None, description="Key that the notes fit in, such as the key of a song. Set by the seed by default"
+    )
+    pitch: int = Field(default=0, ge=MIN_PITCH, le=MAX_PITCH, description="Semitones up, or down if negative")
+    length: float = Field(default=1, ge=MIN_LENGTH, le=MAX_LENGTH, description="Times the usual length")

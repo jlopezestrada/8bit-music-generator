@@ -1,4 +1,5 @@
 from app.composer import MAX_SECONDS, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO, SECTION_BARS
+from app.effects import EFFECTS, MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
 from app.notes import SEMITONES
 from app.song import PARTS
@@ -7,11 +8,12 @@ from app.theory import SCALES
 
 def list_options() -> dict:
     """
-    List the options of a song, so that a web page can show them.
+    List the options of songs and sound effects, so that a web page can show them.
 
     Returns:
         dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo and
-            seconds, and the bars of each section.
+            seconds, the bars of each section, and the kinds of sound effect with their lowest
+            and highest pitch and length.
     """
     return {
         "styles": {name: {"description": style.description, "tempo": style.tempo} for name, style in STYLES.items()},
@@ -22,4 +24,7 @@ def list_options() -> dict:
         "tempo": [MIN_TEMPO, MAX_TEMPO],
         "seconds": [MIN_SECONDS, MAX_SECONDS],
         "sections": SECTION_BARS,
+        "effects": {name: {"description": effect.description} for name, effect in EFFECTS.items()},
+        "pitch": [MIN_PITCH, MAX_PITCH],
+        "length": [MIN_LENGTH, MAX_LENGTH],
     }

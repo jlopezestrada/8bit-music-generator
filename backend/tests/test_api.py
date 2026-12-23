@@ -9,8 +9,9 @@ from mido import MidiFile
 from scipy.io import wavfile
 
 from api import app
-from api_models import MAX_LENGTH, MAX_OCTAVE
+from api_models import MAX_NOTES, MAX_OCTAVE
 from app import storage
+from app.effects import EFFECTS, make_effect, render_effect
 from app.synth import SAMPLE_RATE
 
 @pytest.fixture
@@ -47,7 +48,7 @@ def test_generate_uses_defaults(client):
 @pytest.mark.parametrize("params", [
     {"length": 0},
     {"length": -5},
-    {"length": MAX_LENGTH + 1},
+    {"length": MAX_NOTES + 1},
     {"start_octave": -1},
     {"end_octave": MAX_OCTAVE + 1},
     {"start_octave": 5, "end_octave": 3},
@@ -215,6 +216,29 @@ def test_options_can_all_be_used(client):
             song = client.post("/songs", json={name: value, "tempo": options["tempo"][1], "seed": 1})
             assert song.json()[name] == value
 
+def test_download_effects(client):
+    """
+    Test that the API returns the same effect in every format, and a set with all of them.
+    """
+    expected = render_effect(make_effect("laser", 5, key="E", pitch=2))
+    for extension in ("wav", "ogg", "mp3"):
+        response = client.get(f"/effects/laser.{extension}?seed=5&key=E&pitch=2")
+        samples, _ = soundfile.read(io.BytesIO(response.content))
+        assert len(samples) == len(expected)
+        if extension == "wav":
+            assert samples == pytest.approx(expected[:, 0], abs=0.0001)
+
+    with ZipFile(io.BytesIO(client.get("/effects.zip?seed=5").content)) as archive:
+        assert archive.namelist() == [f"{kind}.wav" for kind in EFFECTS]
+        assert archive.read("coin.wav") == client.get("/effects/coin.wav?seed=5").content
+
+@pytest.mark.parametrize("url", ["/effects/boing.wav", "/effects/coin.mid", "/effects/coin.wav?pitch=99", "/effects.zip?key=H"])
+def test_download_wrong_effects(client, url):
+    """
+    Test that an unknown effect, format or option returns a 422 error.
+    """
+    assert client.get(url).status_code == 422
+
 def test_web_player_is_served(client):
     """
     Test that the page and every file it needs can be loaded, without hiding the API.
@@ -222,6 +246,6 @@ def test_web_player_is_served(client):
     page = client.get("/")
     assert page.status_code == 200
     assert "8-bit music generator" in page.text
-    for file in ("app.js", "generator.js", "player.js", "roll.js", "sections.js", "style.css"):
+    for file in ("app.js", "effects.html", "effects.js", "generator.js", "page.js", "player.js", "roll.js", "sections.js", "style.css"):
         assert client.get(f"/{file}").status_code == 200
     assert client.get("/docs").status_code == 200

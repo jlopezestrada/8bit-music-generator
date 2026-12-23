@@ -1,8 +1,9 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from api_models import MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
+from api_models import EffectRequest, MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
 from app.composer import compose_song
+from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import WRITERS, mute, save_song
 from app.generator import generate_melody
 from app.options import list_options
@@ -11,9 +12,10 @@ from app.storage import delete_old_songs, score_path, song_path
 from app.synth import save_melody
 from collections.abc import Iterator
 from dataclasses import asdict
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryFile
-from typing import BinaryIO, Literal
+from typing import Annotated, BinaryIO, Literal
 import json
 import os
 import uvicorn
@@ -21,7 +23,9 @@ import uuid
 
 WEB_DIR = Path(__file__).parent / "web"
 
-# The formats that are made when someone asks for them, and their media types.
+AUDIO_TYPES = {"wav": "audio/wav", "ogg": "audio/ogg", "mp3": "audio/mpeg"}
+
+# The formats of a song that are made when someone asks for them, and their media types.
 EXPORTS = {"ogg": "audio/ogg", "mp3": "audio/mpeg", "mid": "audio/midi", "zip": "application/zip"}
 
 app = FastAPI()
@@ -56,11 +60,12 @@ def generate_song(params: MelodyRequest):
 @app.get("/options")
 def get_options():
     """
-    List the options of POST /songs, so that a web page can show them.
+    List the options of POST /songs and GET /effects, so that a web page can show them.
 
     Returns:
         dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo and
-            seconds, and the bars of each section.
+            seconds, the bars of each section, and the kinds of sound effect with their lowest
+            and highest pitch and length.
     """
     return list_options()
 
@@ -156,6 +161,38 @@ def export_song(song_id: uuid.UUID, extension: Literal[*EXPORTS]):
     size = file.seek(0, os.SEEK_END)
     file.seek(0)
     return StreamingResponse(_read(file), media_type=EXPORTS[extension], headers={"Content-Length": str(size)})
+
+@app.get("/effects.zip", response_class=Response)
+def download_effects(params: Annotated[EffectRequest, Query()]):
+    """
+    Download a ZIP with a WAV file of every kind of sound effect.
+
+    Args:
+        params (EffectRequest): Options of the effects.
+
+    Returns:
+        Response: The ZIP file.
+    """
+    file = BytesIO()
+    write_effects([make_effect(kind, **params.model_dump()) for kind in EFFECTS], file)
+    return Response(file.getvalue(), media_type="application/zip")
+
+@app.get("/effects/{kind}.{extension}", response_class=Response)
+def download_effect(kind: Literal[*EFFECTS], extension: Literal[*AUDIO_TYPES], params: Annotated[EffectRequest, Query()]):
+    """
+    Download a sound effect. The same options always give the same one.
+
+    Args:
+        kind (str): Name of the effect.
+        extension (str): Format of the file.
+        params (EffectRequest): Options of the effect.
+
+    Returns:
+        Response: The audio file.
+    """
+    file = BytesIO()
+    write_effect(make_effect(kind, **params.model_dump()), file, f".{extension}")
+    return Response(file.getvalue(), media_type=AUDIO_TYPES[extension])
 
 def _read(file: BinaryIO) -> Iterator[bytes]:
     """

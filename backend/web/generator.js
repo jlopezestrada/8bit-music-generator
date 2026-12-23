@@ -1,8 +1,8 @@
-// Asks the API for songs. The public demo replaces this file with one that needs no
+// Asks the API for songs and sound effects. The public demo replaces this file with one that needs no
 // server, so everything that depends on the server is here.
 
 export const headerLink = { text: "API", href: "/docs" };
-export const slowText = "Still making your song. Long pieces take longer…";
+export const slowText = "Still working. Long pieces take longer…";
 
 export async function getOptions() {
   return (await send("/options")).json();
@@ -23,6 +23,16 @@ export async function makeSong(params) {
 // Makes a file of a song: wav, mp3, ogg, mid or zip.
 export async function makeFile(song, extension) {
   return (await send(`/songs/${song.song_id}.${extension}`)).blob();
+}
+
+// Makes a sound effect as wav, mp3 or ogg.
+export async function makeEffect(kind, options, extension) {
+  return (await send(`/effects/${kind}.${extension}?${new URLSearchParams(options)}`)).blob();
+}
+
+// Makes a ZIP with a WAV file of every kind of effect.
+export async function makeEffects(options) {
+  return (await send(`/effects.zip?${new URLSearchParams(options)}`)).blob();
 }
 
 async function send(url, init) {
