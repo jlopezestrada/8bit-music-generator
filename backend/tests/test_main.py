@@ -27,6 +27,13 @@ def test_main_saves_other_formats(tmp_path):
     assert len(MidiFile(tmp_path / "song.mid").tracks) == 4
     assert len(ZipFile(tmp_path / "song.zip").namelist()) == 3
 
+def test_main_mutes_instruments(tmp_path):
+    """
+    Test that instruments can be left out.
+    """
+    main(["--sound", "console", "--mute", "lead", "drums", "--output", str(tmp_path / "song.zip")])
+    assert ZipFile(tmp_path / "song.zip").namelist() == ["harmony.wav", "bass.wav"]
+
 @pytest.mark.parametrize("name", ["song.txt", "song"])
 def test_main_rejects_unknown_formats(tmp_path, name):
     """

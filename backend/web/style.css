@@ -123,24 +123,18 @@ button { cursor: pointer; }
 .downloads b, .downloads small { display: block; }
 .downloads small { color: var(--screen-muted); font-size: 0.8125rem; }
 
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--screen-muted);
-  font-size: 0.875rem;
-}
-.legend li::before {
+.instruments { display: flex; flex-wrap: wrap; gap: 8px; }
+.instruments .action { display: inline-flex; align-items: center; gap: 9px; }
+.instruments .action::before {
   content: "";
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 7px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color);
   background: var(--color);
 }
+.instruments [aria-pressed="false"] { border-style: dashed; color: var(--screen-muted); text-decoration: line-through; }
+.instruments [aria-pressed="false"]::before { background: none; }
+.instruments .action:disabled { cursor: not-allowed; }
 
 /* The options */
 

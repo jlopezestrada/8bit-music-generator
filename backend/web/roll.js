@@ -10,6 +10,7 @@ export class Roll {
   #canvas;
   #instruments;
   #sections = [];
+  #muted = [];
   #low = 0;
   #high = 0;
 
@@ -27,6 +28,11 @@ export class Roll {
       .filter((note) => !DRUMS.includes(note.track)).map((note) => note.row);
     this.#low = Math.min(...rows);
     this.#high = Math.max(...rows);
+  }
+
+  // Takes the ids of the instruments that do not play, which are drawn very faintly.
+  mute(instruments) {
+    this.#muted = instruments;
   }
 
   draw(beat, index, isLoop) {
@@ -57,12 +63,13 @@ export class Roll {
         context.fillText(chord, left + 5, 13);
       });
       // Pads go first, behind the other instruments.
-      for (const instrument of [...this.#instruments].sort((a, b) => (b.name === "Pads") - (a.name === "Pads"))) {
+      for (const instrument of [...this.#instruments].sort((a, b) => (b.id === "pads") - (a.id === "pads"))) {
         context.fillStyle = colors.getPropertyValue(instrument.color);
         for (const note of section.notes) {
           if (!instrument.tracks.includes(note.track)) continue;
           const sounding = beat >= note.start && beat < note.end;
-          context.globalAlpha = sounding ? 1 : instrument.name === "Pads" ? 0.45 : 0.72;
+          if (this.#muted.includes(instrument.id)) context.globalAlpha = 0.15;
+          else context.globalAlpha = sounding ? 1 : instrument.id === "pads" ? 0.45 : 0.72;
           const left = x(note.start);
           const drum = DRUMS.indexOf(note.track);
           if (drum >= 0) {

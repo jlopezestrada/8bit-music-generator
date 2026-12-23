@@ -35,7 +35,7 @@ async function send(url, init) {
   if (response.status === 422) {
     const { detail } = await response.json();
     const problem = detail[0];
-    throw new Error(`The ${problem.loc.at(-1)} is not valid. ${problem.msg}.`);
+    throw new Error(`The ${problem.loc[1]} is not valid. ${problem.msg}.`);
   }
   if (response.status === 404) throw new Error("The generator has deleted this song. Reload the page to make it again.");
   if (!response.ok) throw new Error("The generator could not make this file. Try again.");
