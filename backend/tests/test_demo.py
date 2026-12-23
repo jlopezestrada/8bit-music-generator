@@ -47,6 +47,14 @@ def test_demo_mutes_instruments():
     assert {"lead", "bass", "kick"} <= set(song["sections"][0]["tracks"])
     assert ZipFile(BytesIO(make_file(song["song_id"], "zip"))).namelist() == ["lead.wav", "harmony.wav"]
 
+def test_demo_edits_the_melody():
+    """
+    Test that the demo changes the notes, and returns what the editor of the page needs.
+    """
+    song = json.loads(make_song('{"key": "C", "seed": 5, "edits": {"theme.1": [[7, 4]]}}'))
+    assert (song["lead_scale"][7], song["sections"][0]["lead_bars"][0]) == ("C5", "theme.1")
+    assert song["sections"][0]["tracks"]["lead"][0] == {"pitch": "C5", "beats": 4}
+
 def test_demo_makes_versions():
     """
     Test that the demo makes the same versions as the command line, and puts them together.

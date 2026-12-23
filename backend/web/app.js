@@ -1,4 +1,5 @@
 import { getOptions, makeFile, makeSong, makeVersions, slowText } from "./generator.js";
+import { MelodyEditor, readEdits } from "./melody.js";
 import { $, addRecent, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, title } from "./page.js";
 import { Player } from "./player.js";
 import { Roll } from "./roll.js";
@@ -7,7 +8,8 @@ import { SectionEditor } from "./sections.js";
 const BEATS_PER_BAR = 4;
 const MAX_WHOLE = 64; // beats of the longest song that is drawn whole
 const MAX_GAPLESS = 300; // seconds of the longest loop that is kept in memory
-const PARAMS = ["style", "melody", "sound", "mute", "seconds", "sections", "key", "scale", "tempo", "seed"];
+const EDIT_DELAY = 600; // milliseconds without changes before the song is made again
+const PARAMS = ["style", "melody", "sound", "mute", "seconds", "sections", "key", "scale", "tempo", "seed", "edits"];
 const NUMBERS = ["seconds", "tempo", "seed"];
 const INSTRUMENTS = [
   { id: "lead", name: "Lead", color: "--lead", tracks: ["lead"] },
@@ -19,6 +21,8 @@ const INSTRUMENTS = [
 
 const player = new Player();
 const roll = new Roll($("roll"), INSTRUMENTS);
+const melody = new MelodyEditor();
+const undone = []; // the changes to the melody before each step of the editor
 
 let options;
 let current; // the song on screen: { params, song, sections, beats, instruments }
@@ -27,6 +31,7 @@ let editor;
 let edited = false; // whether the sections changed since the last song
 let keepOnce = false; // whether to keep the melody only for the next song
 let latestRequest = 0;
+let editTimer;
 let drawnTime;
 
 start();
@@ -45,6 +50,10 @@ async function start() {
   $("seek").addEventListener("input", () => player.seek(Number($("seek").value)));
   $("loop").addEventListener("change", () => player.setLoop($("loop").checked));
   $("share").addEventListener("click", copyLink);
+  $("edit").addEventListener("click", toggleEditor);
+  $("roll").addEventListener("click", selectNote);
+  $("roll").addEventListener("keydown", pressKey);
+  for (const button of $("melody-tools").children) button.addEventListener("click", () => editMelody(button.value));
   for (const button of $("downloads").children) button.addEventListener("click", () => downloadSong(button));
   window.addEventListener("hashchange", openLink);
   window.addEventListener("resize", drawFrame);
@@ -165,8 +174,8 @@ function fillForm(params) {
 function submit(event) {
   event.preventDefault();
   const form = readForm();
-  const { seed, mute } = current?.params ?? {};
-  openSong($("keep").checked ? { ...form, seed, mute, melody: melodyFor(form.style) } : { ...form, seed: randomSeed() });
+  const { seed, mute, edits } = wanted ?? {};
+  openSong($("keep").checked ? { ...form, seed, mute, edits, melody: melodyFor(form.style) } : { ...form, seed: randomSeed() });
   if (keepOnce) $("keep").checked = keepOnce = false;
   edited = false;
 }
@@ -204,6 +213,7 @@ function instrumentsOf(sound, sections) {
 }
 
 function openSong(params) {
+  clearTimeout(editTimer);
   wanted = params;
   const link = linkTo(params);
   if (location.hash === link) openLink();
@@ -224,6 +234,7 @@ function requestFor(params) {
     [name, NUMBERS.includes(name) ? Number(params[name]) : params[name]]));
   request.mute = mutedIn(params);
   if (params.sections) request.sections = params.sections.split(",");
+  if (params.edits) request.edits = readEdits(params.edits);
   return request;
 }
 
@@ -232,10 +243,10 @@ async function openLink() {
   if (!Object.keys(params).length) return;
   wanted = params;
   const id = ++latestRequest;
-  const notes = (of) => linkTo({ ...of, sound: "", mute: "" });
-  const melody = (of) => linkTo({ ...of, melody: of.melody || of.style, style: "", tempo: "", sound: "", mute: "" });
-  const sameSong = current && notes(current.params) === notes(params);
-  const sameMelody = current && melody(current.params) === melody(params);
+  const song = (of) => linkTo({ ...of, sound: "", mute: "", edits: "" });
+  const source = (of) => song({ ...of, melody: of.melody || of.style, style: "", tempo: "" });
+  const sameSong = current && song(current.params) === song(params);
+  const sameMelody = current && source(current.params) === source(params);
   $("make").disabled = true;
   showStatus("Making your song…");
   const slow = setTimeout(() => id === latestRequest && showStatus(slowText), 3000);
@@ -251,6 +262,7 @@ async function openLink() {
     player.seek(position);
     if (play) await player.play();
     if (id !== latestRequest) return;
+    if (!sameMelody) undone.length = 0;
     showSong({ ...params, seed: song.seed }, song);
     if (!sameMelody && $("screen").getBoundingClientRect().top < 0) $("screen").scrollIntoView();
     showStatus("");
@@ -258,7 +270,7 @@ async function openLink() {
     if (id !== latestRequest) return;
     showError(error);
     if (!current) return;
-    wanted = current.params;
+    wanted = { ...current.params, edits: melody.edits }; // the changes are still on screen
     showInstruments();
   } finally {
     clearTimeout(slow);
@@ -278,7 +290,7 @@ function showSong(params, song) {
   fillForm({ ...params, style: song.style, sound: song.sound });
 
   const name = `${title(song.style)} in ${song.key} ${words(song.scale)}`;
-  const details = [song.melody && `version of ${title(song.melody)}`, `seed ${song.seed}`].filter(Boolean);
+  const details = [song.melody && `version of ${title(song.melody)}`, params.edits && "edited melody", `seed ${song.seed}`].filter(Boolean);
   $("song-title").textContent = name;
   $("song-details").textContent =
     [`${soundTitle(song.sound)} sound`, `${song.tempo} BPM`, clock(song.seconds), ...details].join(", ");
@@ -291,16 +303,23 @@ function showSong(params, song) {
     const element = document.createElement("div");
     element.textContent = element.title = section.name;
     element.style.flexGrow = section.chords.length;
-    element.addEventListener("click", () => player.seek(section.start * 60 / song.tempo));
+    element.addEventListener("click", () => {
+      player.seek(section.start * 60 / song.tempo);
+      if (!isEditing()) return;
+      melody.select(section.start);
+      showEditor();
+    });
     return element;
   }));
 
   for (const button of $("versions").querySelectorAll("[value]")) button.setAttribute("aria-pressed", button.value === song.style);
   roll.load(sections, options.sounds[song.sound].tracks);
+  melody.load(sections, song.lead_scale, params.edits);
   showInstruments();
+  showEditor();
 
-  // The list has each song once, with the instruments that it had the last time.
-  addRecent(linkTo({ ...current.params, mute: "" }), linkTo(current.params),
+  // The list has each song once, with the instruments and melody that it had the last time.
+  addRecent(linkTo({ ...current.params, mute: "", edits: "" }), linkTo(current.params),
     [name, `${soundTitle(song.sound)} sound`, clock(song.seconds), ...details].join(", "));
   $("effects-link").href = "effects.html#" + new URLSearchParams({ key: song.key });
 }
@@ -315,6 +334,81 @@ function showInstruments() {
   }
   roll.mute(muted);
   drawFrame();
+}
+
+// Editing the melody. The notes change on screen at once, and the song is made again after
+// the last of several quick changes.
+
+function isEditing() {
+  return !$("melody").hidden;
+}
+
+function toggleEditor() {
+  $("melody").hidden = !$("melody").hidden;
+  $("edit").setAttribute("aria-expanded", isEditing());
+  $("roll").classList.toggle("editing", isEditing());
+  if (isEditing()) {
+    $("roll").tabIndex = 0;
+    melody.select(player.time * current.song.tempo / 60);
+  } else {
+    $("roll").removeAttribute("tabindex");
+  }
+  showEditor();
+}
+
+function selectNote(event) {
+  if (!isEditing()) return;
+  melody.select(roll.beatAt(event.offsetX));
+  melody.play();
+  showEditor();
+}
+
+function pressKey(event) {
+  const action = { ArrowLeft: "previous", ArrowRight: "next", ArrowUp: "higher", ArrowDown: "lower", Delete: "silence" }[event.key];
+  if (!action || !isEditing()) return;
+  event.preventDefault();
+  editMelody(action);
+}
+
+function editMelody(action) {
+  if (action === "previous" || action === "next") {
+    melody.move(action === "next" ? 1 : -1);
+    melody.play();
+  } else if (action === "hear") {
+    const { section, bar } = melody.selected;
+    player.seek((section.start + bar * BEATS_PER_BAR) * 60 / current.song.tempo);
+    player.play();
+  } else if (action === "undo") {
+    openSong({ ...wanted, edits: undone.pop() });
+  } else if (action === "reset") {
+    undone.push(melody.edits);
+    openSong({ ...wanted, edits: "" });
+  } else if (melody.can(action)) {
+    undone.push(melody.edits);
+    melody.change(action);
+    melody.play();
+    wanted = { ...wanted, edits: melody.edits };
+    latestRequest++; // a song that is on its way does not have this change
+    clearTimeout(editTimer);
+    editTimer = setTimeout(() => openSong(wanted), EDIT_DELAY);
+    roll.load(current.sections, options.sounds[current.song.sound].tracks);
+  }
+  showEditor();
+}
+
+function showEditor() {
+  roll.select(isEditing() ? melody.selected : undefined);
+  drawFrame();
+  if (!isEditing()) return;
+  const { pitch, beats, bar, section } = melody.selected;
+  $("melody-text").textContent = `Bar ${bar + 1} of the ${section.name}: ${pitch ?? "silence"}, ${beats} beat${beats === 1 ? "" : "s"}.`
+    + (melody.repeats ? " A change here applies each time that this part returns." : "");
+  for (const button of $("melody-tools").children) {
+    if (button.value === "undo") button.disabled = !undone.length;
+    else if (button.value === "reset") button.disabled = !melody.edits;
+    else if (button.value !== "hear") button.disabled = !melody.can(button.value);
+    if (button.value === "silence") button.textContent = pitch ? "Silence" : "Add a note";
+  }
 }
 
 // Playing
@@ -336,7 +430,7 @@ function downloadVersions() {
 
 function fileName() {
   const { song, params } = current;
-  return [song.seed, song.sound, ...mutedIn(params).map((id) => `no-${id}`)].join("-");
+  return [song.seed, song.sound, ...mutedIn(params).map((id) => `no-${id}`), params.edits && "edited"].filter(Boolean).join("-");
 }
 
 function update() {
@@ -356,7 +450,8 @@ function drawFrame() {
   const playing = current.sections.findIndex((section) => beat < section.end);
   const index = playing < 0 ? current.sections.length - 1 : playing; // the last chord can ring on
   [...$("sections").children].forEach((element, i) => element.classList.toggle("current", i === index));
-  roll.draw(beat, index, current.beats <= MAX_WHOLE);
+  if (isEditing()) roll.draw(beat, current.sections.indexOf(melody.selected.section), false);
+  else roll.draw(beat, index, current.beats <= MAX_WHOLE);
 }
 
 // Helpers

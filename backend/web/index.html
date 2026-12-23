@@ -31,7 +31,25 @@
           <button id="play" type="button" class="play">Play</button>
           <output id="time" class="time">0:00 / 0:00</output>
           <label class="check"><input id="loop" type="checkbox" checked> Loop</label>
-          <button id="share" type="button" class="action">Copy link</button>
+          <span class="actions">
+            <button id="edit" type="button" class="action" aria-expanded="false" aria-controls="melody">Edit the melody</button>
+            <button id="share" type="button" class="action">Copy link</button>
+          </span>
+        </div>
+        <div id="melody" class="melody" hidden>
+          <p id="melody-text" role="status"></p>
+          <div id="melody-tools">
+            <button type="button" class="action" value="previous" aria-label="Previous note">←</button>
+            <button type="button" class="action" value="next" aria-label="Next note">→</button>
+            <button type="button" class="action" value="higher">↑ Higher</button>
+            <button type="button" class="action" value="lower">↓ Lower</button>
+            <button type="button" class="action" value="silence">Silence</button>
+            <button type="button" class="action" value="split">Split</button>
+            <button type="button" class="action" value="join">Join with the next</button>
+            <button type="button" class="action" value="hear">Play from this bar</button>
+            <button type="button" class="action" value="undo">Undo</button>
+            <button type="button" class="action" value="reset">Original melody</button>
+          </div>
         </div>
         <h3 id="instruments-title">Instruments</h3>
         <div id="instruments" class="instruments" role="group" aria-labelledby="instruments-title"></div>

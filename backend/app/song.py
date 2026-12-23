@@ -1,7 +1,13 @@
 from collections.abc import Collection, Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+
+from app.notes import SEMITONES, note_name
+from app.theory import degree_to_semitones, scale_mode
 
 BEATS_PER_BAR = 4
+
+LEAD_START = 45 # the lead goes up from the first key note at or above A3, in semitones above C0
+TOP_DEGREE = 14 # two octaves above that key note
 
 # The instruments of a song and the tracks that each one plays.
 PARTS = {
@@ -31,6 +37,7 @@ class Section:
     name: str
     chords: list[str]
     tracks: dict[str, list[Note]]
+    lead_bars: list[str] = field(default_factory=list) # name of each bar of the lead, to change it
 
     @property
     def beats(self) -> int:
@@ -74,6 +81,14 @@ class Song:
         return self.sections[-1].name != "ending"
 
     @property
+    def lead_scale(self) -> list[str]:
+        """
+        The notes that the lead can play, from the lowest to the highest.
+        """
+        lowest = LEAD_START + (SEMITONES.index(self.key) - LEAD_START) % 12
+        return [note_name(lowest + degree_to_semitones(scale_mode(self.scale), degree)) for degree in range(TOP_DEGREE + 1)]
+
+    @property
     def seconds(self) -> float:
         beats = sum(section.beats for section in self.sections)
         return beats * 60 / self.tempo
@@ -110,6 +125,7 @@ class Song:
                 name=section["name"],
                 chords=section["chords"],
                 tracks={name: [Note(**note) for note in notes] for name, notes in section["tracks"].items()},
+                lead_bars=section.get("lead_bars", []), # older songs do not have it
             )
             for section in data["sections"]
         ]

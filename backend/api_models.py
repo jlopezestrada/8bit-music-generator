@@ -56,6 +56,11 @@ class SongRequest(BaseModel):
         default=None,
         description="Style of another song with the same seed, to make a version of it with the same melody"
     )
+    edits: dict[str, list[tuple[int | None, float]]] | None = Field(
+        default=None, examples=[{"theme.3": [[7, 1], [None, 1], [9, 2]]}],
+        description="Bars of the melody to change, by the names in lead_bars of the song's JSON file. Each note is "
+        "its place in lead_scale, or null for a rest, and its beats"
+    )
 
 class SectionSummary(BaseModel):
     name: str
@@ -72,6 +77,7 @@ class SongResponse(BaseModel):
     tempo: int
     seed: int
     seconds: float
+    lead_scale: list[str]
     sections: list[SectionSummary]
     wav_url: str
     score_url: str
