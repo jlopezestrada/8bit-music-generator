@@ -102,6 +102,7 @@ def create_song(params: SongRequest):
         tempo=song.tempo,
         seed=song.seed,
         seconds=round(song.seconds, 2),
+        lead_scale=song.lead_scale,
         sections=[SectionSummary(name=section.name, chords=section.chords) for section in song.sections],
         wav_url=f"/songs/{song_id}.wav",
         score_url=f"/songs/{song_id}.json",

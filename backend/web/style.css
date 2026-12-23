@@ -116,7 +116,14 @@ button { cursor: pointer; }
   color: var(--screen-ink);
 }
 .action:hover { background: var(--screen-line); }
-.transport .action { margin-left: auto; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+
+[aria-expanded="true"] { background: var(--screen-line); border-color: var(--lead); }
+.editing { cursor: pointer; }
+.melody { margin-top: 14px; padding: 12px 14px 14px; border: 1px solid var(--screen-line); border-radius: 4px; }
+.melody p { margin: 0 0 10px; color: var(--screen-muted); }
+.melody div { display: flex; flex-wrap: wrap; gap: 8px; }
+.melody .action:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .screen h3 { margin: 18px 0 8px; font: 700 0.875rem var(--mono); }
 .downloads { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -251,7 +258,7 @@ summary { cursor: pointer; width: fit-content; }
   .sounds, .lengths, .fields { grid-template-columns: 1fr; }
   .pads { grid-template-columns: repeat(2, 1fr); }
   #roll { height: 200px; }
-  .transport .action { margin-left: 0; }
+  .actions { margin-left: 0; }
   .downloads { grid-template-columns: repeat(2, 1fr); }
   header { flex-direction: column; gap: 6px; }
   .make { width: 100%; }

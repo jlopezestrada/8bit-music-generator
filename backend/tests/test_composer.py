@@ -2,6 +2,7 @@ import pytest
 
 from app.composer import SECTION_BARS, compose_song, compose_versions
 from app.notes import SEMITONES, note_name, note_to_frequency
+from app.song import BEATS_PER_BAR, Note
 from app.styles import STYLES
 from app.theory import MAJOR, MINOR, SCALES, scale_mode
 
@@ -9,6 +10,20 @@ SEEDS = range(20)
 
 def _pitches(song, track):
     return [note.pitch for section in song.sections for note in section.tracks[track] if note.pitch]
+
+def _lead_bars(song):
+    """
+    Get the names and notes of every bar of the melody, in order.
+    """
+    bars = []
+    for section in song.sections:
+        beat = 0
+        for note in section.tracks.get("lead", []) if section.lead_bars else []:
+            if beat % BEATS_PER_BAR == 0:
+                bars.append((section.lead_bars[int(beat // BEATS_PER_BAR)], []))
+            bars[-1][1].append(note)
+            beat += note.beats
+    return bars
 
 def _names(song):
     """
@@ -172,6 +187,68 @@ def test_version_in_its_own_style():
     assert versions["calm"] == compose_song("calm", scale="minor", seed=5)
     assert {song.scale for song in versions.values()} == {"minor"}
     assert versions["battle"].melody == "calm"
+
+@pytest.mark.parametrize("style", STYLES)
+@pytest.mark.parametrize("seconds", [None, 90])
+def test_song_describes_its_melody(style, seconds):
+    """
+    Test that writing the melody again from the names of its bars and from its scale gives
+    the same song.
+    """
+    for seed in SEEDS:
+        song = compose_song(style, seconds=seconds, seed=seed)
+        edits = {
+            name: [(note.pitch and song.lead_scale.index(note.pitch), note.beats) for note in notes]
+            for name, notes in _lead_bars(song)
+        }
+        assert compose_song(style, seconds=seconds, seed=seed, edits=edits) == song
+
+@pytest.mark.parametrize("sections", [None, ["intro", "theme", "episode-1", "theme", "ending"]])
+def test_edit_the_theme(sections):
+    """
+    Test that a change to the theme applies each time that it returns, and changes nothing else.
+    """
+    options = {"style": "calm", "key": "C", "sections": sections, "seed": 5}
+    original = compose_song(**options)
+    song = compose_song(**options, edits={"theme.7": [(7, 1), (None, 0.5), (14, 2.5)]})
+    changed = [name for name, notes in _lead_bars(song) if notes == [Note("C5", 1), Note(None, 0.5), Note("C6", 2.5)]]
+    assert changed == (["theme.7", "theme.7"] if sections is None else ["theme.7", "theme-2.7", "theme.7"])
+
+    for (name, before), (_, after) in zip(_lead_bars(original), _lead_bars(song), strict=True):
+        assert name in changed or before == after
+    for before, after in zip(original.sections, song.sections, strict=True):
+        assert {**before.tracks, "lead": None} == {**after.tracks, "lead": None}
+
+def test_edit_one_return_of_the_theme():
+    """
+    Test that a bar with its own change does not follow the theme.
+    """
+    edits = {"theme.1": [(0, 4)], "theme-2.1": [(1, 4)], "episode-1.1": [(2, 4)]}
+    song = compose_song(key="C", scale="major", sections=["theme", "episode-1", "theme", "theme"], seed=5, edits=edits)
+    first_bars = {name: notes for name, notes in _lead_bars(song) if name.endswith(".1")}
+    assert first_bars == {
+        "theme.1": [Note("C4", 4)], "episode-1.1": [Note("E4", 4)], "theme-2.1": [Note("D4", 4)], "theme-3.1": [Note("C4", 4)]
+    }
+
+def test_edits_apply_to_every_version():
+    """
+    Test that a change is in the versions of a song too, in their own scale.
+    """
+    versions = compose_versions("calm", key="C", seed=5, edits={"theme.1": [(9, 4)]})
+    for song in versions.values():
+        assert _lead_bars(song)[0] == ("theme.1", [Note("E5" if scale_mode(song.scale) == "major" else "D#5", 4)])
+
+@pytest.mark.parametrize("edits", [
+    {"intro.1": [(7, 4)]}, {"theme-1.1": [(7, 4)]}, {"theme.9": [(7, 4)]}, {"theme": [(7, 4)]},
+    {"theme.1": [(15, 4)]}, {"theme.1": [(-1, 4)]}, {"theme.1": [(7, 3)]}, {"theme.1": []}, {"theme.1": [(7, 0), (7, 4)]},
+    {"theme.1": [(7, 3.9), (7, 0.1)]}, {"theme.1": [(7, 5), (7, -1)]}, {"theme.1": [(7, None)]},
+])
+def test_wrong_edits(edits):
+    """
+    Test that changes that a melody cannot have raise a clear ValueError.
+    """
+    with pytest.raises(ValueError, match="edits must"):
+        compose_song(seed=1, edits=edits)
 
 def test_drums_follow_the_song():
     """

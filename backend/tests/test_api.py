@@ -178,6 +178,20 @@ def test_versions(client):
         assert len(archive.read("battle.ogg")) == len(client.get(song["ogg_url"]).content)
     assert client.post("/versions.zip", json={"sections": ["ending", "theme"]}).status_code == 422
 
+def test_edit_the_melody(client):
+    """
+    Test that a changed bar is in the song, and that the response has the notes to choose from.
+    """
+    params = {"style": "calm", "key": "C", "scale": "major", "seed": 7}
+    original = client.post("/songs", json=params).json()
+    assert original["lead_scale"][:8] == ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"]
+
+    song = client.post("/songs", json={**params, "edits": {"theme.1": [[0, 1], [None, 3]]}}).json()
+    theme = client.get(song["score_url"]).json()["sections"][0]
+    assert theme["lead_bars"][0] == "theme.1"
+    assert theme["tracks"]["lead"][:2] == [{"pitch": "C4", "beats": 1}, {"pitch": None, "beats": 3}]
+    assert client.get(song["wav_url"]).content != client.get(original["wav_url"]).content
+
 def test_create_song_uses_defaults(client):
     """
     Test that an empty request returns a song that its seed can repeat.
@@ -199,6 +213,8 @@ def test_create_song_uses_defaults(client):
     {"sections": []},
     {"seed": -1},
     {"mute": ["piano"]},
+    {"edits": {"theme.1": [[7, 3]]}},
+    {"edits": {"theme.1": [["C4", 4]]}},
     {"mute": ["lead", "harmony", "bass"]}, # nothing left to play
 ])
 def test_create_song_rejects_invalid_params(client, tmp_path, params):
@@ -261,6 +277,6 @@ def test_web_player_is_served(client):
     page = client.get("/")
     assert page.status_code == 200
     assert "8-bit music generator" in page.text
-    for file in ("app.js", "effects.html", "effects.js", "generator.js", "page.js", "player.js", "roll.js", "sections.js", "style.css"):
+    for file in ("app.js", "effects.html", "effects.js", "generator.js", "melody.js", "page.js", "player.js", "roll.js", "sections.js", "style.css"):
         assert client.get(f"/{file}").status_code == 200
     assert client.get("/docs").status_code == 200

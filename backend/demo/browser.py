@@ -25,7 +25,13 @@ def make_song(params: str) -> str:
     """
     options, sound, muted = _read_options(params)
     song = compose_song(**options)
-    return json.dumps({"song_id": _add(song, sound, muted), "sound": sound, "seconds": song.seconds, **asdict(song)})
+    return json.dumps({
+        "song_id": _add(song, sound, muted),
+        "sound": sound,
+        "seconds": song.seconds,
+        "lead_scale": song.lead_scale,
+        **asdict(song),
+    })
 
 def make_versions(params: str) -> str:
     """

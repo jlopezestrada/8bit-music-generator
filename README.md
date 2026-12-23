@@ -34,9 +34,11 @@ Open http://127.0.0.1:8000, pick a style and press **Make a song**. You can list
 
 **The same melody in every style** turns a song into versions of itself: a calm one for a town, a tense one for a battle, a bold one for a victory. They share the melody and the key, and have their own tempo, chords and drums, so a whole game sounds connected. Download each one, or all of them together.
 
+**Edit the melody** opens an editor under the player. Choose a note with the arrows, or click on it, then make it higher or lower, silence it, split it in two or join it with the next one. You hear each change at once. A change to the theme also applies each time that the theme returns, and to the versions in other styles. The new notes stay in the scale of the song, and the chords, bass and drums do not change.
+
 The buttons under **Instruments** switch each instrument on and off, for example to make a version without drums. The downloads have the instruments that you hear.
 
-The address of the page always brings back the song on screen, with the same instruments.
+The address of the page always brings back the song on screen, with the same instruments and your changes to the melody.
 
 **Sound effects** has its own page, with jumps, coins, power-ups, lasers, explosions, hits, menu clicks and errors. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
 
@@ -108,6 +110,12 @@ curl -o song.json http://127.0.0.1:8000/songs/<song_id>.json
 The API takes `mute` and `sections` as lists, such as `["drums"]`. The JSON file holds every note of the song, also those of instruments that are muted or that its sound leaves out. Change the ending to `.ogg`, `.mp3`, `.mid` or `.zip` for the other formats, which are made when you ask for them. `GET /options` lists every style, sound, instrument, key, scale and kind of section. `POST /generate` still makes a melody of random notes.
 
 Songs are saved in `backend/generated_melodies/songs`. When they take more than 500 MB, the oldest are deleted.
+
+`edits` changes bars of the melody. The JSON file names each bar in `lead_bars`, and the response lists the notes to choose from in `lead_scale`, from 0 to 14. Each new note is its place in that list, or `null` for a rest, and its beats, in steps of 0.25. A bar has 4 beats:
+
+```json
+{"style": "calm", "seed": 7, "edits": {"theme.3": [[7, 1], [null, 1], [9, 2]]}}
+```
 
 `POST /versions.zip` takes the same options and returns a ZIP with an OGG file of the song in every style.
 

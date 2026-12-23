@@ -11,6 +11,9 @@ export class Roll {
   #instruments;
   #sections = [];
   #muted = [];
+  #selected;
+  #start = 0; // beats of the last drawing
+  #end = 0;
   #low = 0;
   #high = 0;
 
@@ -35,6 +38,16 @@ export class Roll {
     this.#muted = instruments;
   }
 
+  // Takes the note or rest of the melody to mark while it is edited, or nothing to stop.
+  select(note) {
+    this.#selected = note;
+  }
+
+  // Get the beat at a horizontal position of the last drawing.
+  beatAt(x) {
+    return this.#start + x / this.#canvas.clientWidth * (this.#end - this.#start);
+  }
+
   // Draws the section with the given index, or the whole song if it is short.
   draw(beat, index, isShort) {
     const { clientWidth: width, clientHeight: height } = this.#canvas;
@@ -46,8 +59,9 @@ export class Roll {
 
     const colors = getComputedStyle(this.#canvas);
     const shown = isShort && width >= WIDE ? this.#sections : [this.#sections[index]];
-    const start = shown[0].start;
-    const x = (at) => (at - start) / (shown.at(-1).end - start) * width;
+    const start = this.#start = shown[0].start;
+    const end = this.#end = shown.at(-1).end;
+    const x = (at) => (at - start) / (end - start) * width;
 
     const hasDrums = this.#sections.some((section) => section.notes.some((note) => DRUMS.includes(note.track)));
     const lane = 9;
@@ -69,7 +83,8 @@ export class Roll {
         for (const note of section.notes) {
           if (!instrument.tracks.includes(note.track)) continue;
           const sounding = beat >= note.start && beat < note.end;
-          if (this.#muted.includes(instrument.id)) context.globalAlpha = 0.15;
+          const faint = this.#selected ? instrument.id !== "lead" : this.#muted.includes(instrument.id);
+          if (faint) context.globalAlpha = 0.15;
           else context.globalAlpha = sounding ? 1 : instrument.id === "pads" ? 0.45 : 0.72;
           const left = x(note.start);
           const drum = DRUMS.indexOf(note.track);
@@ -84,6 +99,16 @@ export class Roll {
       context.globalAlpha = 1;
     }
 
+    if (this.#selected) {
+      const { pitch, start: left, end: right } = this.#selected;
+      const row = pitch ? rowOf(pitch) : (this.#high + this.#low) / 2; // a rest goes in the middle
+      context.strokeStyle = colors.getPropertyValue("--screen-ink");
+      context.lineWidth = 2;
+      context.setLineDash(pitch ? [] : [4, 3]);
+      context.strokeRect(x(left) - 2, HEADER + (this.#high - row) * rowHeight - 4, x(right) - x(left) + 3, rowHeight + 7);
+    }
+
+    if (beat < start || beat > end) return;
     context.fillStyle = colors.getPropertyValue("--screen-ink");
     context.fillRect(Math.min(x(beat), width - 2), 0, 2, height);
   }
@@ -99,7 +124,8 @@ function placeNotes(section, track) {
   return notes;
 }
 
-function rowOf(pitch) {
+// Get the semitones from C0 to a note.
+export function rowOf(pitch) {
   const [, name, octave] = pitch.match(/^([A-G]#?)(\d+)$/);
   return SEMITONES.indexOf(name) + 12 * Number(octave);
 }
