@@ -8,7 +8,7 @@ from mido import MidiFile
 from scipy.io import wavfile
 
 from app.composer import compose_song
-from app.export import SOUNDS, save_song
+from app.export import SOUNDS, mute, save_song
 from app.synth import SAMPLE_RATE
 
 @pytest.mark.parametrize("sound, channels", [("8bit", 1), ("console", 1), ("arcade", 1), ("modern", 2)])
@@ -84,3 +84,26 @@ def test_sounds_only_list_real_tracks():
     tracks = compose_song("battle", seed=1).sections[0].tracks
     for sound in SOUNDS.values():
         assert set(sound.tracks) <= set(tracks)
+
+def test_muted_instruments_are_not_heard(tmp_path):
+    """
+    Test that muting leaves the other instruments as they were.
+    """
+    song = compose_song("victory", seed=3)
+    save_song(song, tmp_path / "all.zip", "console")
+    save_song(mute(song, ["lead", "drums"], "console"), tmp_path / "muted.zip", "console")
+    with ZipFile(tmp_path / "all.zip") as everything, ZipFile(tmp_path / "muted.zip") as muted:
+        assert muted.namelist() == ["harmony.wav", "bass.wav"]
+        assert all(muted.read(name) == everything.read(name) for name in muted.namelist())
+
+@pytest.mark.parametrize("instruments, style, sound", [
+    (["piano"], "victory", "modern"),
+    (["lead", "harmony", "bass"], "victory", "8bit"), # which has no pads or drums
+    (["lead", "harmony", "bass"], "ambient", "console"), # a style without drums
+])
+def test_mute_leaves_something_to_play(instruments, style, sound):
+    """
+    Test that a silent song or an unknown instrument gives a clear error.
+    """
+    with pytest.raises(ValueError, match="mute must"):
+        mute(compose_song(style, seed=3), instruments, sound)

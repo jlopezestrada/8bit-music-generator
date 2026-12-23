@@ -3,7 +3,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from api_models import MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
 from app.composer import compose_song
-from app.export import WRITERS, save_song
+from app.export import WRITERS, mute, save_song
 from app.generator import generate_melody
 from app.options import list_options
 from app.song import Song
@@ -59,7 +59,7 @@ def get_options():
     List the options of POST /songs, so that a web page can show them.
 
     Returns:
-        dict: The styles, sounds, keys and scales, and the lowest and highest tempo and seconds.
+        dict: The styles, sounds, instruments, keys and scales, and the lowest and highest tempo and seconds.
     """
     return list_options()
 
@@ -74,16 +74,21 @@ def create_song(params: SongRequest):
     Returns:
         SongResponse: The settings and chords of the song, and the URLs of its files.
     """
-    song = compose_song(**params.model_dump(exclude={"sound"}))
+    song = compose_song(**params.model_dump(exclude={"sound", "mute"}))
+    try:
+        played = mute(song, params.mute, params.sound)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=[{"loc": ["body", "mute"], "msg": str(error)}])
     song_id = uuid.uuid4()
 
-    save_song(song, song_path(song_id), params.sound)
-    score_path(song_id).write_text(json.dumps({"sound": params.sound, **asdict(song)}))
+    save_song(played, song_path(song_id), params.sound)
+    score_path(song_id).write_text(json.dumps({"sound": params.sound, "mute": params.mute, **asdict(song)}))
     delete_old_songs()
 
     return SongResponse(
         song_id=str(song_id),
         sound=params.sound,
+        mute=params.mute,
         style=song.style,
         key=song.key,
         scale=song.scale,
@@ -142,10 +147,11 @@ def export_song(song_id: uuid.UUID, extension: Literal[*EXPORTS]):
         score = json.loads(score_path(song_id).read_text())
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Song not found")
-    sound = score.pop("sound")
+    sound, muted = score.pop("sound"), score.pop("mute", []) # older songs do not have it
+    song = mute(Song.from_dict(score), muted, sound)
 
     file = TemporaryFile() # deleted as soon as it is closed
-    WRITERS[f".{extension}"](Song.from_dict(score), file, sound)
+    WRITERS[f".{extension}"](song, file, sound)
     size = file.seek(0, os.SEEK_END)
     file.seek(0)
     return StreamingResponse(_read(file), media_type=EXPORTS[extension], headers={"Content-Length": str(size)})

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.composer import MAX_SECONDS, MAX_SEED, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO
 from app.export import SOUNDS
 from app.notes import SEMITONES
+from app.song import PARTS
 from app.styles import STYLES
 from app.theory import SCALES
 
@@ -33,6 +34,7 @@ class MelodyResponse(BaseModel):
 class SongRequest(BaseModel):
     style: Literal[*STYLES] = "adventure"
     sound: Literal[*SOUNDS] = Field(default="8bit", description="The same song can be made in every sound")
+    mute: list[Literal[*PARTS]] = Field(default=[], description="Instruments to leave out")
     key: Literal[*SEMITONES] | None = Field(default=None, description="Chosen at random by default")
     scale: Literal[*SCALES] | None = Field(default=None, description="The style's own by default")
     tempo: int | None = Field(
@@ -53,6 +55,7 @@ class SectionSummary(BaseModel):
 class SongResponse(BaseModel):
     song_id: str
     sound: str
+    mute: list[str]
     style: str
     key: str
     scale: str

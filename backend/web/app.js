@@ -4,14 +4,14 @@ import { Roll } from "./roll.js";
 
 const MAX_SEED = 2 ** 31 - 1;
 const BEATS_PER_BAR = 4;
-const PARAMS = ["style", "sound", "seconds", "key", "scale", "tempo", "seed"];
+const PARAMS = ["style", "sound", "mute", "seconds", "key", "scale", "tempo", "seed"];
 const NUMBERS = ["seconds", "tempo", "seed"];
 const INSTRUMENTS = [
-  { name: "Lead", color: "--lead", tracks: ["lead"] },
-  { name: "Harmony", color: "--harmony", tracks: ["harmony"] },
-  { name: "Bass", color: "--bass", tracks: ["bass"] },
-  { name: "Pads", color: "--pads", tracks: ["pad_1", "pad_2", "pad_3"] },
-  { name: "Drums", color: "--drums", tracks: ["kick", "snare", "hat"] },
+  { id: "lead", name: "Lead", color: "--lead", tracks: ["lead"] },
+  { id: "harmony", name: "Harmony", color: "--harmony", tracks: ["harmony"] },
+  { id: "bass", name: "Bass", color: "--bass", tracks: ["bass"] },
+  { id: "pads", name: "Pads", color: "--pads", tracks: ["pad_1", "pad_2", "pad_3"] },
+  { id: "drums", name: "Drums", color: "--drums", tracks: ["kick", "snare", "hat"] },
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,8 @@ const player = new Player();
 const roll = new Roll($("roll"), INSTRUMENTS);
 
 let options;
-let current; // the song on screen: { params, song, sections }
+let current; // the song on screen: { params, song, sections, beats, instruments }
+let wanted; // the options of the latest song asked for, which can still be on its way
 let latestRequest = 0;
 let drawnTime;
 
@@ -58,6 +59,13 @@ function buildForm() {
     choice("sound", name, soundTitle(name), sound.description));
   $("sounds").append(...sounds);
 
+  $("instruments").append(...INSTRUMENTS.map(({ id, name, color }) => {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "action", value: id, textContent: name });
+    button.style.setProperty("--color", `var(${color})`);
+    button.addEventListener("click", () => toggleInstrument(id));
+    return button;
+  }));
+
   document.querySelector("[name=style]").checked = true;
   document.querySelector("[name=sound]").checked = true;
 
@@ -70,7 +78,7 @@ function buildForm() {
   $("form").addEventListener("change", (event) => {
     // Another style or scale makes another melody.
     if (event.target.name === "style" || event.target.id === "scale") $("keep").checked = false;
-    if (event.target.name === "sound" && current) openSong({ ...current.params, sound: event.target.value });
+    if (event.target.name === "sound" && current) changeSound(event.target.value);
   });
   showLength();
 }
@@ -117,11 +125,33 @@ function fillForm(params) {
 
 function submit(event) {
   event.preventDefault();
-  const seed = $("keep").checked ? current.params.seed : Math.floor(Math.random() * (MAX_SEED + 1));
-  openSong({ ...readForm(), seed });
+  const { seed, mute } = $("keep").checked ? current.params : { seed: Math.floor(Math.random() * (MAX_SEED + 1)) };
+  openSong({ ...readForm(), seed, mute });
+}
+
+function changeSound(sound) {
+  // Not every sound has every instrument, so the only one that plays can be missing.
+  const silent = instrumentsOf(sound, current.sections).every((id) => mutedIn(wanted).includes(id));
+  openSong({ ...wanted, sound, mute: silent ? "" : wanted.mute });
+}
+
+function toggleInstrument(toggled) {
+  const muted = INSTRUMENTS.map(({ id }) => id).filter((id) => mutedIn(wanted).includes(id) !== (id === toggled));
+  openSong({ ...wanted, mute: muted.join(",") });
+  showInstruments();
+}
+
+function mutedIn(params) {
+  return params.mute ? params.mute.split(",") : [];
+}
+
+function instrumentsOf(sound, sections) {
+  const tracks = options.sounds[sound].tracks.filter((track) => sections.some((section) => track in section.tracks));
+  return INSTRUMENTS.filter((instrument) => instrument.tracks.some((track) => tracks.includes(track))).map(({ id }) => id);
 }
 
 function openSong(params) {
+  wanted = params;
   const link = linkTo(params);
   if (location.hash === link) openLink();
   else location.hash = link;
@@ -135,12 +165,14 @@ function linkTo(params) {
 async function openLink() {
   const params = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   if (!Object.keys(params).length) return;
+  wanted = params;
   const body = Object.fromEntries(PARAMS.filter((name) => name in params).map((name) =>
     [name, NUMBERS.includes(name) ? Number(params[name]) : params[name]]));
+  body.mute = mutedIn(params);
 
   const id = ++latestRequest;
-  const sameSong = current && linkTo({ ...current.params, sound: "" }) === linkTo({ ...params, sound: "" });
-  const wasPlaying = player.playing;
+  const notes = (of) => linkTo({ ...of, sound: "", mute: "" });
+  const sameSong = current && notes(current.params) === notes(params);
   $("make").disabled = true;
   showStatus("Making your song…");
   const slow = setTimeout(() => id === latestRequest && showStatus(slowText), 3000);
@@ -148,16 +180,22 @@ async function openLink() {
     const { song, audio } = await makeSong(body);
     if (id !== latestRequest) return;
 
+    // Another request can arrive while this one loads, and it has to find the song playing.
     const position = sameSong ? player.time : 0;
+    const play = player.playing || !sameSong;
     await player.load(audio, { isLoop: !params.seconds, loop: $("loop").checked });
-    if (id !== latestRequest) return;
     player.seek(position);
+    if (play) await player.play();
+    if (id !== latestRequest) return;
     showSong({ ...params, seed: song.seed }, song);
     if (!sameSong && $("screen").getBoundingClientRect().top < 0) $("screen").scrollIntoView();
-    if (wasPlaying || !sameSong) await player.play();
     showStatus("");
   } catch (error) {
-    if (id === latestRequest) showError(error);
+    if (id !== latestRequest) return;
+    showError(error);
+    if (!current) return;
+    wanted = current.params;
+    showInstruments();
   } finally {
     clearTimeout(slow);
     if (id === latestRequest) $("make").disabled = false;
@@ -171,7 +209,8 @@ function showSong(params, song) {
     beat += section.chords.length * BEATS_PER_BAR;
     return { ...section, start, end: beat };
   });
-  current = { params, song, sections, beats: beat };
+  current = { params, song, sections, beats: beat, instruments: instrumentsOf(song.sound, sections) };
+  wanted = params;
   fillForm({ ...params, style: song.style, sound: song.sound });
 
   const name = `${title(song.style)} in ${song.key} ${words(song.scale)}`;
@@ -191,28 +230,37 @@ function showSong(params, song) {
     return element;
   }));
 
-  const tracks = options.sounds[song.sound].tracks.filter((track) => sections.some((section) => track in section.tracks));
-  const played = INSTRUMENTS.filter((instrument) => instrument.tracks.some((track) => tracks.includes(track)));
-  $("legend").replaceChildren(...played.map((instrument) => {
-    const element = Object.assign(document.createElement("li"), { textContent: instrument.name });
-    element.style.setProperty("--color", `var(${instrument.color})`);
-    return element;
-  }));
-  roll.load(sections, tracks);
-  drawFrame();
+  roll.load(sections, options.sounds[song.sound].tracks);
+  showInstruments();
   addRecent(name, song);
 }
 
+function showInstruments() {
+  const muted = mutedIn(wanted);
+  const playing = current.instruments.filter((id) => !muted.includes(id));
+  for (const button of $("instruments").children) {
+    button.hidden = !current.instruments.includes(button.value);
+    button.setAttribute("aria-pressed", !muted.includes(button.value));
+    button.disabled = playing.length === 1 && playing[0] === button.value; // a song needs one
+  }
+  roll.mute(muted);
+  drawFrame();
+}
+
+// The list has each song once, with the instruments that it had the last time.
 function addRecent(name, song) {
-  const link = linkTo(current.params);
   const list = $("recent-list");
-  if ([...list.querySelectorAll("a")].some((other) => other.hash === link)) return;
-  const element = document.createElement("li");
-  const anchor = document.createElement("a");
-  anchor.href = link;
-  anchor.textContent = `${name}, ${soundTitle(song.sound)} sound, ${clock(song.seconds)}, seed ${song.seed}`;
-  element.append(anchor);
-  list.prepend(element);
+  const id = linkTo({ ...current.params, mute: "" });
+  let anchor = [...list.querySelectorAll("a")].find((other) => other.dataset.song === id);
+  if (!anchor) {
+    anchor = document.createElement("a");
+    anchor.dataset.song = id;
+    anchor.textContent = `${name}, ${soundTitle(song.sound)} sound, ${clock(song.seconds)}, seed ${song.seed}`;
+    const element = document.createElement("li");
+    element.append(anchor);
+    list.prepend(element);
+  }
+  anchor.href = linkTo(current.params);
   $("recent").hidden = list.children.length < 2;
 }
 
@@ -235,7 +283,8 @@ async function copyLink() {
 
 // Most files are made on request, which takes a while for a long piece.
 async function download(button) {
-  const { song } = current;
+  const { song, params } = current;
+  const without = mutedIn(params).map((id) => `no-${id}`);
   const details = button.querySelector("small");
   const text = details.textContent;
   details.textContent = "Preparing…";
@@ -244,7 +293,7 @@ async function download(button) {
     const file = await makeFile(song, button.value);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
-    link.download = `${song.style}-${song.seed}-${song.sound}.${button.value}`;
+    link.download = `${[song.style, song.seed, song.sound, ...without].join("-")}.${button.value}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     showStatus("");

@@ -30,13 +30,21 @@ def test_demo_makes_the_same_files(extension):
     else:
         assert contents == file.getvalue()
 
-@pytest.mark.parametrize("params", ['{"sound": "loud"}', '{"style": "loud"}', '{"tempo": 1000}'])
+@pytest.mark.parametrize("params", ['{"sound": "loud"}', '{"mute": ["piano"]}', '{"style": "loud"}', '{"tempo": 1000}'])
 def test_demo_rejects_wrong_options(params):
     """
     Test that wrong options, such as those of a mistyped link, give a clear error.
     """
     with pytest.raises(ValueError, match="must be"):
         make_song(params)
+
+def test_demo_mutes_instruments():
+    """
+    Test that the demo leaves out the muted instruments, but still returns their notes.
+    """
+    song = json.loads(make_song('{"style": "battle", "sound": "console", "mute": ["bass", "drums"]}'))
+    assert {"lead", "bass", "kick"} <= set(song["sections"][0]["tracks"])
+    assert ZipFile(BytesIO(make_file(song["song_id"], "zip"))).namelist() == ["lead.wav", "harmony.wav"]
 
 def test_build(tmp_path):
     """

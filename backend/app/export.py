@@ -1,7 +1,7 @@
 import shutil
 import sys
 import wave
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import partial
@@ -18,7 +18,7 @@ from app.console import VOLUMES as CONSOLE_TRACKS
 from app.console import render_console
 from app.midi import song_to_midi
 from app.modern import DRUM_VOLUMES, INSTRUMENTS, render_modern
-from app.song import Song
+from app.song import PARTS, Song
 from app.synth import SAMPLE_RATE, TRACK_VOLUMES, render_8bit
 
 COMPRESSION = 0.2 # from 0 for the best quality to 1 for the smallest file
@@ -38,6 +38,28 @@ SOUNDS = {
     "arcade": Sound("Console with echo, slides and fast chords", ARCADE_TRACKS, render_arcade),
     "modern": Sound("Soft instruments, pads and reverb", (*INSTRUMENTS, *DRUM_VOLUMES), render_modern),
 }
+
+def mute(song: Song, instruments: Collection[str], sound: str) -> Song:
+    """
+    Copy a song without some of its instruments.
+
+    Args:
+        song (Song): Song to copy.
+        instruments (Collection[str]): Names of the instruments to leave out, from PARTS.
+        sound (str): Name of the sound that will play the song, one of SOUNDS.
+
+    Returns:
+        Song: The song with the other instruments.
+
+    Raises:
+        ValueError: If an instrument is unknown, or if the sound has nothing left to play.
+    """
+    if unknown := set(instruments) - set(PARTS):
+        raise ValueError(f"mute must be one of {', '.join(PARTS)}, not {', '.join(sorted(unknown))}")
+    song = song.only([track for name, tracks in PARTS.items() if name not in instruments for track in tracks])
+    if not song.only(SOUNDS[sound].tracks).parts():
+        raise ValueError("mute must leave an instrument that plays in this song")
+    return song
 
 def write_wav(song: Song, file: BinaryIO, sound: str):
     """

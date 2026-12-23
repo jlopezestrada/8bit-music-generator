@@ -30,7 +30,9 @@ Open http://127.0.0.1:8000, pick a style and press **Make a song**. You can list
 - **MIDI:** the notes, to edit them in a music program or see them as sheet music. That program chooses the sound.
 - **Separate tracks:** a ZIP with a WAV file for each instrument. They all have the same length, so a game can play them together and bring instruments in and out.
 
-The address of the page always brings back the song on screen.
+The buttons under **Instruments** switch each instrument on and off, for example to make a version without drums. The downloads have the instruments that you hear.
+
+The address of the page always brings back the song on screen, with the same instruments.
 
 ## Use the command line
 
@@ -42,6 +44,7 @@ python main.py                                  # a quick adventure loop
 python main.py --style battle --key E --seed 7  # the same battle loop every time
 python main.py --style ambient --seconds 300    # a full piece of about 5 minutes
 python main.py --style calm --sound modern      # a softer sound, with pads and drums
+python main.py --sound modern --mute drums lead # only the harmony, bass and pads
 python main.py --seed 7 --output song.mp3       # a small file
 python main.py --seed 7 --output song.mid       # the notes, as MIDI
 python main.py --seed 7 --output song.zip       # a WAV file for each instrument
@@ -53,6 +56,7 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 | --- | --- | --- |
 | `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient` |
 | `sound` | `8bit` | `8bit`, `console`, `arcade`, `modern` |
+| `mute` | none | instruments to leave out: `lead`, `harmony`, `bass`, `pads`, `drums` |
 | `key` | random | `C`, `C#`, `D` ... `B` |
 | `scale` | set by the style | `major`, `minor`, `major_pentatonic`, `minor_pentatonic` |
 | `tempo` | set by the style | 40 to 240 beats per minute |
@@ -81,7 +85,7 @@ curl -o song.wav http://127.0.0.1:8000/songs/<song_id>.wav
 curl -o song.json http://127.0.0.1:8000/songs/<song_id>.json
 ```
 
-The JSON file holds every note of the song, also those of instruments that its sound leaves out. Change the ending to `.ogg`, `.mp3`, `.mid` or `.zip` for the other formats, which are made when you ask for them. `GET /options` lists every style, sound, key and scale. `POST /generate` still makes a melody of random notes.
+The API takes `mute` as a list, such as `["drums"]`. The JSON file holds every note of the song, also those of instruments that are muted or that its sound leaves out. Change the ending to `.ogg`, `.mp3`, `.mid` or `.zip` for the other formats, which are made when you ask for them. `GET /options` lists every style, sound, instrument, key and scale. `POST /generate` still makes a melody of random notes.
 
 Songs are saved in `backend/generated_melodies/songs`. When they take more than 500 MB, the oldest are deleted.
 
