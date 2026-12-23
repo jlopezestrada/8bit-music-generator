@@ -59,7 +59,8 @@ def get_options():
     List the options of POST /songs, so that a web page can show them.
 
     Returns:
-        dict: The styles, sounds, instruments, keys and scales, and the lowest and highest tempo and seconds.
+        dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo and
+            seconds, and the bars of each section.
     """
     return list_options()
 
@@ -74,11 +75,11 @@ def create_song(params: SongRequest):
     Returns:
         SongResponse: The settings and chords of the song, and the URLs of its files.
     """
-    song = compose_song(**params.model_dump(exclude={"sound", "mute"}))
     try:
+        song = compose_song(**params.model_dump(exclude={"sound", "mute"}))
         played = mute(song, params.mute, params.sound)
     except ValueError as error:
-        raise HTTPException(status_code=422, detail=[{"loc": ["body", "mute"], "msg": str(error)}])
+        raise HTTPException(status_code=422, detail=[{"loc": ["body"], "msg": str(error)}])
     song_id = uuid.uuid4()
 
     save_song(played, song_path(song_id), params.sound)

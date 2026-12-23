@@ -50,11 +50,12 @@ def test_modern_sound_is_repeatable():
     song = compose_song("battle", tempo=200, seed=4)
     assert np.array_equal(_render(song), _render(song))
 
-def test_loop_starts_with_the_ringing_of_its_end():
+@pytest.mark.parametrize("sections", [None, ["theme", "episode-1"]])
+def test_loop_starts_with_the_ringing_of_its_end(sections):
     """
     Test that a loop keeps its exact length and has no jump where it repeats.
     """
-    song = compose_song("adventure", seed=4)
+    song = compose_song("adventure", sections=sections, seed=4)
     samples = _render(song)
     assert len(samples) / SAMPLE_RATE == pytest.approx(song.seconds, abs=0.01)
 

@@ -58,11 +58,30 @@
         <div class="choices lengths">
           <label class="choice"><input type="radio" name="length" value="loop" checked><span><b>Short loop</b><small>16 bars that repeat without a gap</small></span></label>
           <label class="choice"><input type="radio" name="length" value="full"><span><b>Full piece</b><small>Intro, returning theme, episodes and ending</small></span></label>
+          <label class="choice"><input type="radio" name="length" value="own"><span><b>Your own order</b><small>Choose each section, or a long loop</small></span></label>
         </div>
         <label id="seconds-field" class="slider" hidden>
           <span>About <output id="seconds-text"></output></span>
           <input id="seconds" type="range" step="10" value="120">
         </label>
+        <div id="sections-field" class="editor" hidden>
+          <div id="section-list" class="section-list" role="group" aria-label="Sections, in order"></div>
+          <div id="section-tools" class="tools">
+            <span role="group" aria-label="Change the chosen section">
+              <button type="button" value="left">← Move</button>
+              <button type="button" value="right">Move →</button>
+              <button type="button" value="repeat">Repeat</button>
+              <button type="button" value="remove">Remove</button>
+            </span>
+            <span role="group" aria-label="Add a section">
+              <button type="button" value="theme">+ Theme</button>
+              <button type="button" value="episode">+ New episode</button>
+              <button type="button" value="intro">+ Intro</button>
+              <button type="button" value="ending">+ Ending</button>
+            </span>
+          </div>
+          <p id="sections-text"></p>
+        </div>
       </fieldset>
 
       <details>
@@ -76,7 +95,7 @@
 
       <div class="submit">
         <button id="make" type="submit" class="make">Make a song</button>
-        <label id="keep-field" class="check" hidden><input id="keep" type="checkbox"> Keep this melody and only change the key, tempo or length</label>
+        <label id="keep-field" class="check" hidden><input id="keep" type="checkbox"> Keep this melody and only change the key, tempo, length or sections</label>
       </div>
       <p id="status" role="status"></p>
     </form>

@@ -24,6 +24,8 @@ def main(args: list | None = None):
     parser.add_argument("--scale", choices=SCALES, help="the style's own by default")
     parser.add_argument("--tempo", type=int, help="beats per minute, set by the style by default")
     parser.add_argument("--seconds", type=int, help="approximate length of a full piece, instead of a short loop")
+    parser.add_argument("--sections", nargs="+", metavar="SECTION",
+                        help="intro, theme, episode-1, episode-2... and ending, to choose them instead of the length")
     parser.add_argument("--seed", type=int, help="repeat a song by giving the same seed and options")
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "song.wav",
                         help=".wav, .ogg or .mp3 for the song, .mid for its notes, or .zip for a WAV file of each instrument")
