@@ -150,7 +150,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 
 .choices { display: grid; gap: 8px; }
 .styles { grid-template-columns: repeat(5, 1fr); }
-.sounds { grid-template-columns: repeat(3, 1fr); }
+.sounds { grid-template-columns: repeat(4, 1fr); }
 .lengths { grid-template-columns: repeat(2, 1fr); }
 
 .choice { position: relative; cursor: pointer; }

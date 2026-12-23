@@ -11,7 +11,7 @@ from app.composer import compose_song
 from app.export import SOUNDS, save_song
 from app.synth import SAMPLE_RATE
 
-@pytest.mark.parametrize("sound, channels", [("8bit", 1), ("console", 1), ("modern", 2)])
+@pytest.mark.parametrize("sound, channels", [("8bit", 1), ("console", 1), ("arcade", 1), ("modern", 2)])
 def test_save_song(tmp_path, sound, channels):
     """
     Test that a loop is saved as a 16-bit file as long as its sections.
@@ -48,6 +48,7 @@ def test_compressed_song_sounds_like_the_wav(tmp_path, sound, extension, audio_f
 @pytest.mark.parametrize("sound, parts", [
     ("8bit", ["lead", "harmony", "bass"]),
     ("console", ["lead", "harmony", "bass", "drums"]),
+    ("arcade", ["lead", "harmony", "bass", "pads", "drums"]),
     ("modern", ["lead", "harmony", "bass", "pads", "drums"]),
 ])
 def test_separate_tracks_add_up_to_the_song(tmp_path, sound, parts, seconds):
