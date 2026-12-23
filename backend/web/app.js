@@ -1,3 +1,4 @@
+import { getOptions, headerLink, makeFile, makeSong, slowText } from "./generator.js";
 import { Player } from "./player.js";
 import { Roll } from "./roll.js";
 
@@ -25,14 +26,16 @@ let drawnTime;
 start();
 
 async function start() {
+  $("link").textContent = headerLink.text;
+  $("link").href = headerLink.href;
   try {
-    options = await request("/options");
+    options = await getOptions();
   } catch (error) {
     showError(error);
     return;
   }
   buildForm();
-  $("form").addEventListener("submit", makeSong);
+  $("form").addEventListener("submit", submit);
   $("play").addEventListener("click", togglePlay);
   $("seek").addEventListener("input", () => player.seek(Number($("seek").value)));
   $("loop").addEventListener("change", () => player.setLoop($("loop").checked));
@@ -112,7 +115,7 @@ function fillForm(params) {
 // Making songs. The address always holds the options and the seed of the song on
 // screen, so links, the back button and the list of songs can all bring it back.
 
-function makeSong(event) {
+function submit(event) {
   event.preventDefault();
   const seed = $("keep").checked ? current.params.seed : Math.floor(Math.random() * (MAX_SEED + 1));
   openSong({ ...readForm(), seed });
@@ -140,29 +143,30 @@ async function openLink() {
   const wasPlaying = player.playing;
   $("make").disabled = true;
   showStatus("Making your song…");
+  const slow = setTimeout(() => id === latestRequest && showStatus(slowText), 3000);
   try {
-    const song = await request("/songs", { method: "POST", body });
-    const [score, audio] = await Promise.all([request(song.score_url), requestFile(song.wav_url)]);
+    const { song, audio } = await makeSong(body);
     if (id !== latestRequest) return;
 
     const position = sameSong ? player.time : 0;
     await player.load(audio, { isLoop: !params.seconds, loop: $("loop").checked });
     if (id !== latestRequest) return;
     player.seek(position);
-    showSong({ ...params, seed: song.seed }, song, score);
+    showSong({ ...params, seed: song.seed }, song);
     if (!sameSong && $("screen").getBoundingClientRect().top < 0) $("screen").scrollIntoView();
     if (wasPlaying || !sameSong) await player.play();
     showStatus("");
   } catch (error) {
     if (id === latestRequest) showError(error);
   } finally {
+    clearTimeout(slow);
     if (id === latestRequest) $("make").disabled = false;
   }
 }
 
-function showSong(params, song, score) {
+function showSong(params, song) {
   let beat = 0;
-  const sections = score.sections.map((section) => {
+  const sections = song.sections.map((section) => {
     const start = beat;
     beat += section.chords.length * BEATS_PER_BAR;
     return { ...section, start, end: beat };
@@ -237,7 +241,7 @@ async function download(button) {
   details.textContent = "Preparing…";
   button.disabled = true;
   try {
-    const file = await requestFile(`/songs/${song.song_id}.${button.value}`);
+    const file = await makeFile(song, button.value);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
     link.download = `${song.style}-${song.seed}-${song.sound}.${button.value}`;
@@ -273,36 +277,6 @@ function drawFrame() {
 }
 
 // Helpers
-
-async function request(url, { method = "GET", body } = {}) {
-  const response = await send(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body && JSON.stringify(body),
-  });
-  return response.json();
-}
-
-async function requestFile(url) {
-  return (await send(url)).blob();
-}
-
-async function send(url, init) {
-  let response;
-  try {
-    response = await fetch(url, init);
-  } catch {
-    throw new Error("The generator is not answering. Check that it is running, then try again.");
-  }
-  if (response.status === 422) {
-    const { detail } = await response.json();
-    const problem = detail[0];
-    throw new Error(`The ${problem.loc.at(-1)} is not valid. ${problem.msg}.`);
-  }
-  if (response.status === 404) throw new Error("The generator has deleted this song. Reload the page to make it again.");
-  if (!response.ok) throw new Error("The generator could not make this file. Try again.");
-  return response;
-}
 
 function showStatus(text) {
   $("status").classList.remove("error");

@@ -1,6 +1,10 @@
 # 8bit-music-generator
 Python-based 8-bit music generator. It composes quick tunes, and longer pieces for games or ambient music.
 
+## Try the demo
+
+The public demo at https://jlopezestrada.github.io/8bit-music-generator/ is the web player with the generator inside, so songs are made in your browser and nothing is sent to a server. The first song downloads about 9 MB of Python from jsDelivr. The demo makes pieces of up to 3 minutes. For longer ones, run the generator on your computer as shown below.
+
 ## Use the web player
 
 With Docker:
@@ -87,9 +91,23 @@ The interactive documentation is at http://127.0.0.1:8000/docs.
 1. `app/composer.py` writes the song: a key, chords, a theme that returns, and contrasting parts. `app/styles.py` sets the character of each style and `app/theory.py` holds the scales and chords.
 2. `app/synth.py`, `app/console.py` or `app/modern.py` plays it, depending on the sound.
 3. `app/export.py` saves it as WAV, OGG, MP3 or separate tracks. `app/midi.py` writes the MIDI file.
-4. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build.
+4. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`.
 
 To add a style, add an entry to `STYLES` in `app/styles.py`, and it also appears in the web player. To change the modern instruments, edit `INSTRUMENTS` in `app/modern.py`.
+
+## Publish the demo
+
+`demo/` turns the web player into the demo. It replaces `web/generator.js` with one that runs `app/` in the browser, using [Pyodide](https://pyodide.org) for Python and [wasm-media-encoders](https://www.npmjs.com/package/wasm-media-encoders) for MP3 and OGG. To try it on your computer:
+
+```bash
+cd backend
+python -m demo.build
+python -m http.server 8001 --directory demo/site
+```
+
+Then open http://127.0.0.1:8001.
+
+To publish it, first go to **Settings > Pages** on GitHub and choose **GitHub Actions** as the source. This is needed only once. Then open the **Actions** tab, pick **Publish demo** and press **Run workflow**. The demo changes only when you do this, never by itself.
 
 ## Play through the speakers
 

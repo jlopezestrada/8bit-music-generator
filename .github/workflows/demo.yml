@@ -1,0 +1,35 @@
+name: Publish demo
+
+# Only runs when started by hand from the Actions tab, to save the quota.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m demo.build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: backend/demo/site
+      - id: publish
+        uses: actions/deploy-pages@v5
