@@ -50,7 +50,7 @@ async function start() {
   $("roll").addEventListener("click", selectNote);
   $("roll").addEventListener("keydown", pressKey);
   for (const button of $("melody-tools").children) button.addEventListener("click", () => editMelody(button.value));
-  for (const button of $("downloads").children) button.addEventListener("click", () => downloadSong(button));
+  for (const button of $("downloads").querySelectorAll(":not([value=video])[value]")) button.addEventListener("click", () => downloadSong(button));
   window.addEventListener("hashchange", openLink);
   if (location.hash.length > 1) openLink();
 }
@@ -280,17 +280,21 @@ function withoutChanges(params) {
 }
 
 function showSong(params, song) {
-  screen.show(song, options.sounds[song.sound].tracks, (section) => {
-    if (!isEditing()) return;
-    melody.select(section.start);
-    showEditor();
+  const name = `${title(song.style)} in ${song.key} ${words(song.scale)}`;
+  screen.show(song, options.sounds[song.sound].tracks, {
+    title: name,
+    file: `${song.style}-${fileName(song, params)}`,
+    openSection: (section) => {
+      if (!isEditing()) return;
+      melody.select(section.start);
+      showEditor();
+    },
   });
   const { sections } = screen;
   current = { params, song, sections, instruments: instrumentsOf(song.sound, sections) };
   wanted = params;
   fillForm({ ...params, style: song.style, sound: song.sound });
 
-  const name = `${title(song.style)} in ${song.key} ${words(song.scale)}`;
   const details = [
     song.melody && `version of ${title(song.melody)}`, params.edits && "edited melody", params.chords && "your chords",
     song.sections[0].swing && `swing ${Math.round(100 * song.sections[0].swing)}%`, `seed ${song.seed}`,
@@ -326,8 +330,7 @@ function showInstruments() {
     button.setAttribute("aria-pressed", !muted.includes(button.value));
     button.disabled = playing.length === 1 && playing[0] === button.value; // a song needs one
   }
-  roll.mute(muted);
-  screen.draw();
+  screen.mute(muted);
 }
 
 // Changing the chords of the theme, and the swing
@@ -374,6 +377,7 @@ function toggleEditor() {
   $("edit").setAttribute("aria-expanded", isEditing());
   $("roll").classList.toggle("editing", isEditing());
   if (isEditing()) {
+    screen.showNotes();
     $("roll").tabIndex = 0;
     melody.select(player.time * current.song.tempo / 60);
   } else {
@@ -441,17 +445,16 @@ function showEditor() {
 // Downloading
 
 function downloadSong(button) {
-  const { song } = current;
-  download(button, `${song.style}-${fileName()}.${button.value}`, () => makeFile(song, button.value));
+  const { song, params } = current;
+  download(button, `${song.style}-${fileName(song, params)}.${button.value}`, () => makeFile(song, button.value));
 }
 
 function downloadVersions() {
   const params = requestFor({ ...current.params, tempo: "" });
-  download($("all-versions"), `versions-${fileName()}.zip`, () => makeVersions(params));
+  download($("all-versions"), `versions-${fileName(current.song, current.params)}.zip`, () => makeVersions(params));
 }
 
-function fileName() {
-  const { song, params } = current;
+function fileName(song, params) {
   const isEdited = CHANGES.some((name) => name !== "mute" && params[name]);
   return [song.seed, song.sound, ...mutedIn(params).map((id) => `no-${id}`), isEdited && "edited"].filter(Boolean).join("-");
 }

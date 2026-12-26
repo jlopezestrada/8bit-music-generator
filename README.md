@@ -34,6 +34,8 @@ Open http://127.0.0.1:8000, pick a style and press **Make a song**. You can list
 
 **The same melody in every style** turns a song into versions of itself: a calm one for a town, a tense one for a battle, a bold one for a victory. They share the melody and the key, and have their own tempo, chords and drums, so a whole game sounds connected. Download each one, or all of them together.
 
+**Run**, **Space** and **City**, above the notes, play the song as an animation in pixel art. Everything in them is a note: in Run, for example, the melody is the path of platforms, the harmony the gems and the bass the blocks on the ground. **Video**, under Download, saves one of them with the song as an MP4 file, wide or tall for a phone. Your browser makes the video, so it needs a recent Chrome, Edge, Firefox or Safari.
+
 **Edit the melody** opens an editor under the player. Choose a note with the arrows, or click on it, then make it higher or lower, silence it, split it in two or join it with the next one. You hear each change at once. A change to the theme also applies each time that the theme returns, and to the versions in other styles. A waltz has bars of three beats, so it plays the second half of a longer bar twice as fast. The new notes stay in the scale of the song, and the chords, bass and drums do not change.
 
 **Chords and swing** changes the chord of each bar of the theme. The melody keeps its rhythm and moves to fit them, and the bass and harmony follow. The swing makes the first half of each beat longer, as in jazz. Under the name of each **instrument** there is a slider for its volume.
@@ -186,7 +188,7 @@ The interactive documentation is at http://127.0.0.1:8000/docs.
 2. A module for each sound plays it, such as `app/console.py` or `app/modern.py`. They are listed in `SOUNDS`, in `app/export.py`. `app/studio.py` adds the echo and the reverb of the sounds that have them.
 3. `app/export.py` saves it as WAV, OGG, MP3 or separate tracks. `app/midi.py` writes the MIDI file, and `app/midi_reader.py` turns any MIDI file into a song.
 4. `app/effects.py` makes the sound effects, with the channels of the console sound.
-5. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`.
+5. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`. The animations are in `web/scenes.js`: to add one, write a function that draws a song at a beat and add it to `SCENES`, and to `VIEWS` in `web/stage.js`.
 
 To add a style, add an entry to `STYLES` in `app/styles.py`, and it also appears in the web player. To change the modern instruments, edit `INSTRUMENTS` in `app/modern.py`. To add a sound effect, add an entry to `EFFECTS` in `app/effects.py`, or to `JINGLES` in `app/jingles.py` for a jingle.
 
