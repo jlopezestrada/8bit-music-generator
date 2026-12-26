@@ -80,11 +80,8 @@ function buildForm() {
   }));
 
   $("versions").prepend(...Object.entries(options.styles).map(([name, style]) => {
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "action", value: name });
-    button.append(
-      Object.assign(document.createElement("b"), { textContent: title(name) }),
-      Object.assign(document.createElement("small"), { textContent: style.description }),
-    );
+    const button = Object.assign(document.createElement("button"),
+      { type: "button", className: "action", value: name, textContent: title(name), title: style.description });
     button.addEventListener("click", () => openVersion(name));
     return button;
   }));

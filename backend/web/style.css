@@ -132,7 +132,8 @@ button { cursor: pointer; }
 .downloads b, .downloads small { display: block; }
 .downloads small { color: var(--screen-muted); font-size: 0.8125rem; }
 
-.versions { grid-template-columns: repeat(6, 1fr); }
+.versions { display: flex; flex-wrap: wrap; gap: 8px; }
+.versions small { color: var(--screen-muted); font-size: 0.8125rem; }
 .versions [aria-pressed="true"] { border-color: var(--lead); box-shadow: inset 0 0 0 1px var(--lead); }
 .effect-downloads { grid-template-columns: repeat(4, 1fr); }
 .wave { display: block; width: 100%; height: 120px; margin: 14px 0; color: var(--lead); }
@@ -157,7 +158,7 @@ fieldset { margin: 0 0 22px; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 
 .choices { display: grid; gap: 8px; }
-.styles { grid-template-columns: repeat(5, 1fr); }
+.styles { grid-template-columns: repeat(4, 1fr); }
 .sounds { grid-template-columns: repeat(4, 1fr); }
 .lengths { grid-template-columns: repeat(3, 1fr); }
 

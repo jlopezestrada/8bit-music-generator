@@ -12,6 +12,7 @@ from api import app
 from api_models import MAX_NOTES, MAX_OCTAVE
 from app import storage
 from app.effects import EFFECTS, make_effect, render_effect
+from app.styles import STYLES
 from app.synth import SAMPLE_RATE
 
 @pytest.fixture
@@ -174,7 +175,7 @@ def test_versions(client):
     assert (song["melody"], song["key"], song["scale"]) == ("calm", "A", "minor")
 
     with ZipFile(io.BytesIO(client.post("/versions.zip", json=params).content)) as archive:
-        assert archive.namelist() == ["adventure.ogg", "battle.ogg", "calm.ogg", "victory.ogg", "ambient.ogg"]
+        assert archive.namelist() == [f"{style}.ogg" for style in STYLES]
         assert len(archive.read("battle.ogg")) == len(client.get(song["ogg_url"]).content)
     assert client.post("/versions.zip", json={"sections": ["ending", "theme"]}).status_code == 422
 

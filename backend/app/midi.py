@@ -7,7 +7,7 @@ from mido import Message, MetaMessage, MidiFile, MidiTrack, bpm2tempo
 
 from app.notes import note_index
 from app.song import BEATS_PER_BAR, Song
-from app.theory import scale_mode
+from app.theory import is_minor, scale_mode
 
 TICKS_PER_BEAT = 480
 C0 = 12 # number of the note C0 in MIDI
@@ -52,7 +52,7 @@ def _song_track(song: Song) -> MidiTrack:
     """
     Write the track with the tempo, key and sections, which has no notes.
     """
-    if scale_mode(song.scale) == "minor":
+    if is_minor(scale_mode(song.scale)):
         key = song.key + "m"
     else:
         key = FLAT_KEYS.get(song.key, song.key)
