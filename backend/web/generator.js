@@ -25,6 +25,11 @@ export async function makeVersions(params) {
   return (await post("/versions.zip", params)).blob();
 }
 
+// Chooses the songs of a soundtrack, and returns the options that makeSong takes for each one.
+export async function makeSoundtrack(params) {
+  return (await post("/soundtrack", params)).json();
+}
+
 // Makes a jingle as wav, mp3, ogg or mid.
 export async function makeJingle(kind, options, extension) {
   return (await send(`/jingles/${kind}.${extension}?${new URLSearchParams(options)}`)).blob();

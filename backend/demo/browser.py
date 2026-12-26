@@ -11,6 +11,7 @@ from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import SOUNDS, WRITERS, mute, write_songs
 from app.jingles import JINGLES, make_jingle
 from app.song import Song
+from app.soundtrack import plan_soundtrack
 
 songs = [] # every (song, sound) made in this visit
 
@@ -46,6 +47,18 @@ def make_versions(params: str) -> str:
     """
     options, sound, muted = _read_options(params)
     return json.dumps({style: _add(song, sound, muted) for style, song in compose_versions(**options).items()})
+
+def make_soundtrack(params: str) -> str:
+    """
+    Choose the songs of a soundtrack.
+
+    Args:
+        params (str): Options of plan_soundtrack, as JSON.
+
+    Returns:
+        str: The options of each song, as JSON.
+    """
+    return json.dumps(plan_soundtrack(**json.loads(params)))
 
 def _read_options(params: str) -> tuple[dict, str, list]:
     """

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Soundtrack – 8-bit music generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23c9372c' d='M3 0h4v2H4v4H3z'/><path fill='%2322242b' d='M1 5h3v3H1z'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>8-bit music generator</h1>
+    <nav>
+      <a href="index.html">Songs</a>
+      <a href="soundtrack.html" aria-current="page">Soundtrack</a>
+      <a href="jingles.html">Jingles</a>
+      <a href="effects.html">Sound effects</a>
+      <a id="link"></a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="screen" class="screen" aria-label="Soundtrack">
+      <div class="title">
+        <h2 id="soundtrack-title">All the music of a game</h2>
+        <p id="soundtrack-details">Ten songs around one main theme, with jingles and sound effects in the same key.</p>
+      </div>
+      <div id="player" hidden>
+        <ol id="tracks" class="tracks"></ol>
+        <h3 id="jingles-title">Jingles</h3>
+        <div id="jingles" class="versions" role="group" aria-labelledby="jingles-title"></div>
+        <h3 id="effects-title">Sound effects</h3>
+        <div id="effects" class="versions" role="group" aria-labelledby="effects-title"></div>
+        <h3>Download</h3>
+        <div class="transport">
+          <button id="all" type="button" class="action"><b>Get everything</b> <small>A ZIP of OGG files, ready for a game</small></button>
+          <span class="actions"><button id="share" type="button" class="action">Copy link</button></span>
+        </div>
+      </div>
+    </section>
+
+    <form id="form">
+      <fieldset>
+        <legend>Change it</legend>
+        <label class="slider"><span>Melody of the main theme</span> <select id="style"></select></label>
+        <label class="slider"><span>Sound</span> <select id="sound"></select></label>
+        <label class="slider"><span>Key</span> <select id="key"><option value="">Surprise me</option></select></label>
+      </fieldset>
+      <div class="submit">
+        <button id="make" type="submit" class="make">Make a soundtrack</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+
+    <section id="recent" class="recent" hidden>
+      <h2>Soundtracks from this visit</h2>
+      <ul id="recent-list"></ul>
+    </section>
+  </main>
+
+  <script src="soundtrack.js" type="module"></script>
+</body>
+</html>

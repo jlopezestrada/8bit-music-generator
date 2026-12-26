@@ -40,6 +40,8 @@ The buttons under **Instruments** switch each instrument on and off, for example
 
 The address of the page always brings back the song on screen, with the same instruments and your changes to the melody.
 
+**Soundtrack** makes all the music of a game at once: ten songs for the title screen, the town, the open field, the shop, the dungeon, the battle, the boss, a goodbye, the victory and the credits. A main theme returns in several of them with another character, and all of them share a key. Listen to each one, ask for **Another melody** where you want it, or press **Edit** to open it in the player. **Get everything** downloads a ZIP with the songs, jingles and sound effects, and a list that says which songs are loops.
+
 **Jingles** are tunes of a few seconds for the moments of a game: a battle won, a level up, an item found, a secret, the start, a night at the inn, a life lost and a game over. They have their own page, where each press makes a new one, in any of the sounds. Choose the key of your song so that they fit together.
 
 **Sound effects** has its own page too, with jumps, coins, power-ups, lasers, explosions, hits, menu clicks and errors. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
@@ -106,6 +108,13 @@ python jingles.py fanfare gameover --length 1.5 --format ogg
 
 The kinds are `fanfare`, `levelup`, `item`, `secret`, `start`, `rest`, `fail` and `gameover`.
 
+`soundtrack.py` makes all the music of a game, with its jingles and sound effects, and saves it in `backend/generated_melodies/soundtrack`:
+
+```bash
+python soundtrack.py --sound console --seed 7
+python soundtrack.py --style battle --key E --format mp3 # the main theme has the melody of a battle song
+```
+
 ## Use the API
 
 The web player and the API run together, as shown above. Create a song with the options in the table, then download it from the URLs in the response:
@@ -130,6 +139,8 @@ Songs are saved in `backend/generated_melodies/songs`. When they take more than 
 ```
 
 `POST /versions.zip` takes the same options and returns a ZIP with an OGG file of the song in every style.
+
+`POST /soundtrack` takes a `seed`, a `style`, a `key` and `variations`, such as `{"town": 1}` for another town. It returns the options of each song, to make them with `POST /songs`.
 
 Sound effects and jingles need only one request. They take the same options as `effects.py` and `jingles.py`, and end in `.wav`, `.ogg` or `.mp3`, or in `.mid` for the notes of a jingle:
 

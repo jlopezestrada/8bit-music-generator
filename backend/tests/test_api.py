@@ -272,6 +272,15 @@ def test_download_wrong_effects(client, url):
     """
     assert client.get(url).status_code == 422
 
+def test_create_soundtrack(client):
+    """
+    Test that the songs of a soundtrack can be made as they come, and that wrong options fail.
+    """
+    plan = client.post("/soundtrack", json={"seed": 7, "style": "calm", "variations": {"town": 1}}).json()
+    song = client.post("/songs", json={**plan["songs"]["field"], "sound": "console"}).json()
+    assert (song["style"], song["melody"], song["key"], song["seed"]) == ("adventure", "calm", plan["key"], 7)
+    assert client.post("/soundtrack", json={"variations": {"moon": 1}}).status_code == 422
+
 def test_download_jingles(client):
     """
     Test that the API returns the same jingle in every format, and a set with all of them.

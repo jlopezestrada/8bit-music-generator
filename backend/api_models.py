@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -7,6 +7,7 @@ from app.effects import MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
 from app.notes import SEMITONES
 from app.song import PARTS
+from app.soundtrack import MAX_VARIATION, TRACKS
 from app.styles import STYLES
 from app.theory import SCALES
 
@@ -85,6 +86,19 @@ class SongResponse(BaseModel):
     mp3_url: str
     midi_url: str
     tracks_url: str
+
+class SoundtrackRequest(BaseModel):
+    seed: int | None = Field(default=None, ge=0, le=MAX_SEED, description="Random by default")
+    style: Literal[*STYLES] = Field(default="adventure", description="Style of the melody of the main theme")
+    key: Literal[*SEMITONES] | None = Field(default=None, description="Key of every song. Set by the seed by default")
+    variations: dict[Literal[*TRACKS], Annotated[int, Field(ge=0, le=MAX_VARIATION)]] = Field(
+        default={}, examples=[{"town": 1}], description="Number of other melodies to skip in some tracks"
+    )
+
+class SoundtrackResponse(BaseModel):
+    seed: int
+    key: str
+    songs: dict[str, SongRequest]
 
 class ClipRequest(BaseModel):
     seed: int = Field(default=0, ge=0, le=MAX_SEED, description="Each number gives another variation")

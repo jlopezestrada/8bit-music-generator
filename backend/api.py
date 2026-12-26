@@ -1,7 +1,17 @@
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from api_models import EffectRequest, JingleRequest, MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
+from api_models import (
+    EffectRequest,
+    JingleRequest,
+    MelodyRequest,
+    MelodyResponse,
+    SectionSummary,
+    SongRequest,
+    SongResponse,
+    SoundtrackRequest,
+    SoundtrackResponse,
+)
 from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import WRITERS, mute, save_song, write_songs
@@ -9,6 +19,7 @@ from app.generator import generate_melody
 from app.jingles import JINGLES, make_jingle
 from app.options import list_options
 from app.song import Song
+from app.soundtrack import plan_soundtrack
 from app.storage import delete_old_songs, score_path, song_path
 from app.synth import save_melody
 from collections.abc import Iterator
@@ -181,6 +192,20 @@ def download_versions(params: SongRequest):
     file = TemporaryFile()
     write_songs(songs, file, params.sound)
     return _stream(file, "application/zip")
+
+@app.post("/soundtrack", response_model=SoundtrackResponse, response_model_exclude_unset=True)
+def create_soundtrack(params: SoundtrackRequest):
+    """
+    Choose the songs of a soundtrack: a main theme that returns in several places of a game,
+    and other melodies in the same key.
+
+    Args:
+        params (SoundtrackRequest): Options of the soundtrack.
+
+    Returns:
+        SoundtrackResponse: The options of each song, to make it with POST /songs.
+    """
+    return plan_soundtrack(**params.model_dump())
 
 @app.get("/effects.zip", response_class=Response)
 def download_effects(params: Annotated[EffectRequest, Query()]):
