@@ -1,7 +1,9 @@
+from app.classics import CLASSICS
 from app.composer import MAX_SECONDS, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO, SECTION_BARS
 from app.effects import EFFECTS, MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
 from app.jingles import JINGLES
+from app.midi_reader import MAX_TRANSPOSE, ROLES
 from app.notes import SEMITONES
 from app.song import PARTS
 from app.soundtrack import TRACKS
@@ -10,12 +12,13 @@ from app.theory import SCALES
 
 def list_options() -> dict:
     """
-    List the options of songs, jingles and sound effects, so that a web page can show them.
+    List the options of songs, jingles, sound effects and MIDI files, so that a web page can show them.
 
     Returns:
         dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo and
             seconds, the bars of each section, the tracks of a soundtrack, the kinds of jingle and
-            of sound effect, and the lowest and highest pitch and length that those can have.
+            of sound effect, the lowest and highest pitch and length that those can have, the
+            famous melodies, and the roles and semitones that the voices of a MIDI file can have.
     """
     return {
         "styles": {name: {"description": style.description, "tempo": style.tempo} for name, style in STYLES.items()},
@@ -34,4 +37,7 @@ def list_options() -> dict:
         "effects": {name: {"description": effect.description} for name, effect in EFFECTS.items()},
         "pitch": [MIN_PITCH, MAX_PITCH],
         "length": [MIN_LENGTH, MAX_LENGTH],
+        "classics": {name: {"title": classic.title, "author": classic.author} for name, classic in CLASSICS.items()},
+        "roles": list(ROLES),
+        "transpose": [-MAX_TRANSPOSE, MAX_TRANSPOSE],
     }

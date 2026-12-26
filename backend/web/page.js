@@ -34,9 +34,18 @@ export function soundTitle(sound) {
   return title(sound).replace(/bit$/, "-bit");
 }
 
+export function words(name) {
+  return name.replaceAll("_", " ");
+}
+
 export function clock(seconds) {
   const whole = Math.floor(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+export function semitones(pitch) {
+  if (!pitch) return "";
+  return `${pitch > 0 ? "+" : "−"}${Math.abs(pitch)} semitone${Math.abs(pitch) === 1 ? "" : "s"}`;
 }
 
 // Titles of jingles and sound effects, for the kinds that need more than their name.
@@ -56,6 +65,19 @@ export async function copyLink() {
     $("share").textContent = "Copy it from the address bar";
   }
   setTimeout(() => { $("share").textContent = "Copy link"; }, 2500);
+}
+
+// Makes a card to choose an option.
+export function choice(name, value, label, details) {
+  const input = Object.assign(document.createElement("input"), { type: "radio", name, value });
+  const text = document.createElement("span");
+  text.append(
+    Object.assign(document.createElement("b"), { textContent: label }),
+    Object.assign(document.createElement("small"), { textContent: details }),
+  );
+  const element = Object.assign(document.createElement("label"), { className: "choice" });
+  element.append(input, text);
+  return element;
 }
 
 // Downloads a file that is made on request, which takes a while for a long song.

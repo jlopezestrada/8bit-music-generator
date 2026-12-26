@@ -2,7 +2,6 @@
 
 const SEMITONES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const DRUMS = ["hat", "snare", "kick"]; // from top to bottom
-const BEATS_PER_BAR = 4;
 const HEADER = 22; // pixels for the names of the chords
 const WIDE = 700; // pixels from which a whole short song fits on screen
 
@@ -71,7 +70,7 @@ export class Roll {
     context.font = `12px ${colors.getPropertyValue("--mono")}`;
     for (const section of shown) {
       section.chords.forEach((chord, bar) => {
-        const left = x(section.start + bar * BEATS_PER_BAR);
+        const left = x(section.start + bar * section.beats_per_bar);
         context.fillStyle = colors.getPropertyValue("--screen-line");
         context.fillRect(Math.round(left), 0, 1, height);
         context.fillStyle = colors.getPropertyValue("--screen-muted");

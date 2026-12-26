@@ -27,6 +27,15 @@ export async function makeSong(params) {
   return { song, audio: await makeFile(song, "wav") };
 }
 
+export async function convertMidi(file, options) {
+  const song = await call("convertMidi", file, options);
+  return { song, audio: await makeFile(song, "wav") };
+}
+
+export function getClassic(name) {
+  return call("getClassic", name);
+}
+
 export function makeFile(song, extension) {
   return call("makeFile", song.song_id, extension);
 }

@@ -11,10 +11,13 @@ from scipy.io import wavfile
 from api import WEB_DIR, app
 from api_models import MAX_NOTES, MAX_OCTAVE
 from app import storage
+from app.classics import classic_midi
 from app.effects import EFFECTS, make_effect, render_effect
 from app.jingles import JINGLES, make_jingle
 from app.styles import STYLES
 from app.synth import SAMPLE_RATE
+
+MIDI = {"Content-Type": "audio/midi"}
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -313,3 +316,34 @@ def test_web_player_is_served(client):
     for file in WEB_DIR.iterdir():
         assert client.get(f"/{file.name}").status_code == 200
     assert client.get("/docs").status_code == 200
+
+def test_convert_midi(client):
+    """
+    Test that a MIDI file becomes a song with every file, and that its voices can change.
+    """
+    contents = client.get("/classics/ode-to-joy.mid").content
+    song = client.post("/convert?sound=console&loop=true", content=contents, headers=MIDI).json()
+    assert [voice["role"] for voice in song["voices"]] == ["lead", "pads", "bass", "drums"]
+    assert (song["key"], song["scale"], song["tempo"], song["is_cut"]) == ("D", "major", 132, False)
+    samples, rate = soundfile.read(io.BytesIO(client.get(song["wav_url"]).content))
+    assert len(samples) / rate == pytest.approx(song["seconds"], abs=0.01)
+    assert MidiFile(file=io.BytesIO(client.get(song["midi_url"]).content)).length == pytest.approx(song["seconds"], abs=0.01)
+
+    options = {"roles": ["none", "none", "lead", "none"], "tempo": 200, "transpose": -2, "seconds": 5}
+    score = client.get(client.post("/convert", params=options, content=contents, headers=MIDI).json()["score_url"]).json()
+    assert (score["key"], score["tempo"], len(score["sections"][0]["chords"])) == ("C", 200, 4)
+    assert set(score["sections"][0]["tracks"]) == {"lead"}
+
+@pytest.mark.parametrize("query, contents, message", [
+    ("", b"not music", "this file is not a MIDI file, or it is damaged"),
+    ("roles=lead", classic_midi("canon"), "roles must have one for each of the 4 voices of the file"),
+    ("roles=none&roles=none&roles=pads&roles=none&sound=loud", classic_midi("canon"), "Input should be"),
+    ("tempo=10", classic_midi("canon"), "Input should be"),
+])
+def test_convert_wrong_midi(client, query, contents, message):
+    """
+    Test that a wrong file or option returns a 422 error that says why.
+    """
+    response = client.post(f"/convert?{query}", content=contents, headers=MIDI)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"].startswith(message)

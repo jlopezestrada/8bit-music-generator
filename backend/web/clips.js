@@ -1,7 +1,9 @@
 // A page that makes short sounds of several kinds, such as the jingles or the sound effects.
 
 import { getOptions, slowText } from "./generator.js";
-import { $, addRecent, clipTitle, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, soundTitle } from "./page.js";
+import {
+  $, addRecent, clipTitle, copyLink, download, randomSeed, semitones, showError, showHeaderLink, showStatus, soundTitle,
+} from "./page.js";
 import { Player } from "./player.js";
 
 const WAV_HEADER = 44; // bytes
@@ -62,11 +64,6 @@ function readFields() {
 function showSliders() {
   if ($("pitch")) $("pitch-text").value = semitones(Number($("pitch").value)) || "normal";
   $("length-text").value = Number($("length").value) === 1 ? "normal" : `${$("length").value} times`;
-}
-
-function semitones(pitch) {
-  if (!pitch) return "";
-  return `${pitch > 0 ? "+" : "−"}${Math.abs(pitch)} semitone${Math.abs(pitch) === 1 ? "" : "s"}`;
 }
 
 // The address always holds the kind and options of the sound on screen, so links and the

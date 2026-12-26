@@ -13,7 +13,9 @@ const QUALITY = {
 const WAV_HEADER = 44; // bytes
 const BLOCK = 44100; // samples encoded at a time
 
-const actions = { makeSong, makeFile, makeVersions, makeSoundtrack, makeJingle, makeJingles, makeEffect, makeEffects };
+const actions = {
+  makeSong, convertMidi, getClassic, makeFile, makeVersions, makeSoundtrack, makeJingle, makeJingles, makeEffect, makeEffects,
+};
 const generator = start();
 generator.catch(() => {}); // each call below reports the problem
 let lastWav = {}; // to not make it again for the MP3 and OGG files
@@ -43,6 +45,15 @@ async function downloaded(promise) {
 
 function makeSong({ browser }, params) {
   return JSON.parse(run(() => browser.make_song(JSON.stringify(params))));
+}
+
+async function convertMidi({ browser, toPy }, file, options) {
+  const contents = toPy(new Uint8Array(await file.arrayBuffer()));
+  return JSON.parse(run(() => browser.convert_midi(contents, JSON.stringify(options))));
+}
+
+function getClassic({ browser }, name) {
+  return toBlob(run(() => browser.make_classic(name)), "mid");
 }
 
 async function makeFile({ browser }, songId, extension) {
