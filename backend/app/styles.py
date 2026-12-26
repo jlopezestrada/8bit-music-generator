@@ -8,7 +8,8 @@ class Style:
     Rhythms list the beats of one bar, where a negative number is a rest.
     Patterns list (chord tone, beats) pairs for one bar. Chord tones are 0 for the
     root, 1 for the third, 2 for the fifth, 3 for the root an octave up, or None
-    for a rest. Drums have a rhythm for each of the kick, snare and hat, or none.
+    for a rest. Drums have a rhythm for each of the kick, snare and hat, or none. The
+    fill has the drums that change in the last bar of each phrase.
     """
     description: str
     scale: str
@@ -18,6 +19,7 @@ class Style:
     harmony: list[tuple]
     bass: list[tuple]
     drums: dict[str, tuple] = field(default_factory=dict)
+    fill: dict[str, tuple] = field(default_factory=dict)
 
 STYLES = {
     "adventure": Style(
@@ -73,5 +75,96 @@ STYLES = {
         endings=[(4,), (3, -1)],
         harmony=[(0, 1), (2, 1), (3, 1), (2, 1)],
         bass=[(0, 4)],
+    ),
+    "mystery": Style(
+        description="Dark and full of secrets",
+        scale="harmonic_minor",
+        tempo=(84, 104),
+        rhythms=[(1, 1, -1, 1), (1.5, 0.5, 1, -1), (-0.5, 0.5, 1, 2), (0.5, 0.5, 1, -1, 1), (2, -0.5, 0.5, 1)],
+        endings=[(3, -1), (1, 2, -1), (2, -2)],
+        harmony=[(0, 0.5), (None, 0.5), (2, 0.5), (None, 0.5), (1, 0.5), (None, 0.5), (2, 0.5), (None, 0.5)],
+        bass=[(0, 1.5), (0, 0.5), (2, 1), (None, 1)],
+        drums={"kick": (1, -2, 0.5, -0.5), "hat": (-1, 0.5, 0.5, -1, 1)},
+        fill={"kick": (1, -1, 0.5, 0.5, 1)},
+    ),
+    "boss": Style(
+        description="Heavy and relentless",
+        scale="phrygian",
+        tempo=(160, 184),
+        rhythms=[
+            (0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1),
+            (1.5, 0.5, 1.5, 0.5),
+            (0.75, 0.75, 0.5, 0.75, 0.75, 0.5),
+            (0.5, 0.5, 1, 0.5, 0.5, 1),
+            (1, 0.5, 0.5, 2),
+        ],
+        endings=[(0.75, 0.75, 0.5, 2), (1, 1, 2), (0.5, 0.5, 0.5, 0.5, 2)],
+        harmony=[(0, 0.25), (0, 0.25), (2, 0.25), (0, 0.25), (3, 0.25), (0, 0.25), (2, 0.25), (1, 0.25)] * 2,
+        bass=[(0, 0.5), (0, 0.25), (0, 0.25), (3, 0.5), (0, 0.5), (0, 0.5), (0, 0.25), (0, 0.25), (2, 0.5), (1, 0.5)],
+        drums={"kick": (0.5, 0.5, -0.5, 0.5) * 2, "snare": (-1, 1, -1, 1), "hat": (0.5,) * 8},
+        fill={"snare": (-1, 1, *(0.25,) * 8)},
+    ),
+    "sad": Style(
+        description="Slow and tender",
+        scale="minor",
+        tempo=(62, 78),
+        rhythms=[(1.5, 0.5, 2), (2, 1, 1), (1, 1, 1.5, 0.5), (0.5, 0.5, 1, 2)],
+        endings=[(4,), (3, -1), (1, 1, 2)],
+        harmony=[(0, 0.5), (2, 0.5), (3, 0.5), (2, 0.5), (1, 0.5), (2, 0.5), (3, 0.5), (2, 0.5)],
+        bass=[(0, 3), (2, 1)],
+    ),
+    "playful": Style(
+        description="Bouncy and silly",
+        scale="mixolydian",
+        tempo=(120, 144),
+        rhythms=[
+            (0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 1),
+            (0.5, 0.5, 0.5, -0.5, 1, -1),
+            (-0.5, 0.5, 0.5, 0.5, 1, 1),
+            (0.75, 0.25, 0.75, 0.25, 1, -1),
+            (0.5, 0.5, -0.5, 0.5, 1, 1),
+        ],
+        endings=[(0.5, 0.5, 1, -2), (1, 1, 1, -1), (0.5, -0.5, 0.5, -0.5, 1, -1)],
+        harmony=[(None, 0.5), (2, 0.25), (None, 0.25), (None, 0.5), (1, 0.25), (None, 0.25)] * 2,
+        bass=[(0, 0.5), (None, 0.5), (2, 0.5), (None, 0.5)] * 2,
+        drums={"kick": (1, -1, 1, -1), "snare": (-1, 0.5, -0.5, -1, 0.5, 0.5), "hat": (-0.5, 0.5) * 4},
+        fill={"snare": (0.5, 0.25, 0.25, 0.5, -0.5, 0.5, 0.5, 0.5, -0.5)},
+    ),
+    "journey": Style(
+        description="Wide roads and new lands",
+        scale="dorian",
+        tempo=(96, 116),
+        rhythms=[(1.5, 0.5, 1, 1), (1, 0.5, 0.5, 2), (2, 1.5, 0.5), (1, 1, 1.5, 0.5), (0.5, 0.5, 1, 2)],
+        endings=[(3, -1), (1, 3), (0.5, 0.5, 3)],
+        harmony=[(0, 0.5), (2, 0.5), (3, 0.5), (2, 0.5)] * 2,
+        bass=[(0, 1.5), (0, 0.5), (2, 1.5), (0, 0.5)],
+        drums={"kick": (1.5, 0.5, 1, -1), "snare": (-1, 1, -1, 0.5, 0.25, 0.25), "hat": (0.5,) * 8},
+        fill={"snare": (-1, 1, 0.5, 0.25, 0.25, 0.5, 0.5)},
+    ),
+    "wonder": Style(
+        description="Magical and shining",
+        scale="lydian",
+        tempo=(84, 104),
+        rhythms=[(0.5, 0.5, 1, 2), (1, 1, 0.5, 0.5, 1), (-0.5, 0.5, 0.5, 0.5, 2), (1.5, 1.5, 1), (2, 0.5, 0.5, 1)],
+        endings=[(4,), (1, 3), (0.5, 0.5, 3)],
+        harmony=[(0, 0.5), (1, 0.5), (3, 0.5), (2, 0.5)] * 2,
+        bass=[(0, 2), (2, 1), (3, 1)],
+        drums={"kick": (1, -3), "hat": (-0.5, 0.5) * 4},
+    ),
+    "dance": Style(
+        description="A steady beat to move to",
+        scale="minor_pentatonic",
+        tempo=(120, 132),
+        rhythms=[
+            (0.75, 0.75, 0.5, 0.75, 0.75, 0.5),
+            (0.5, 0.5, -0.5, 0.5, 1, 1),
+            (-0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 1),
+            (0.75, 0.75, 1, 0.5, 1),
+        ],
+        endings=[(0.75, 0.75, 1.5, -1), (1, -1, 2), (0.5, 0.5, 1, 2)],
+        harmony=[(None, 0.5), (1, 0.25), (2, 0.25)] * 4,
+        bass=[(0, 0.5), (3, 0.5)] * 4,
+        drums={"kick": (1, 1, 1, 1), "snare": (-1, 1, -1, 1), "hat": (-0.5, 0.5) * 4},
+        fill={"snare": (-1, 1, -0.5, 0.5, 0.25, 0.25, 0.25, 0.25)},
     ),
 }

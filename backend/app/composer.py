@@ -9,9 +9,11 @@ from app.theory import (
     CADENCES,
     PROGRESSIONS,
     SCALES,
+    SUBSTITUTES,
     chord_name,
     chord_tones,
     degree_to_semitones,
+    is_tense,
     scale_mode,
     semitones_to_degree,
 )
@@ -78,8 +80,8 @@ def compose_song(
         seed (int | None): Number that sets every random choice. Random by default.
         melody (str | None): Style that the melody comes from, one of STYLES. The song is
             then a version of the one with that style and the same seed, with another tempo
-            and accompaniment. It changes to major or minor if its style is like that and
-            there is no scale given. The song has its own melody by default.
+            and accompaniment. It changes to the scale of its style if there is none given.
+            The song has its own melody by default.
         edits (dict[str, list] | None): Bars of the melody to change, such as
             {"theme.3": [(7, 1), (None, 1), (9, 2)]}. Each note is its place in the scale,
             from 0 to 14 where 7 is the key note, or None for a rest, and its beats. The
@@ -411,12 +413,12 @@ class _Composer:
 
     def _played_degrees(self, degrees: list | tuple) -> list[int]:
         """
-        Get the chords to play. The seventh one is major in a minor scale but diminished
-        in a major scale, where the fifth one does the same job.
+        Get the chords to play. Some become tense in another mode, where a similar one does
+        the same job. For example, the seventh one is major in minor but diminished in major.
         """
-        if self.mode == "minor" and self.new_mode == "major":
-            return [5 if degree == 7 else degree for degree in degrees]
-        return list(degrees)
+        if self.new_mode == self.mode:
+            return list(degrees)
+        return [SUBSTITUTES[degree] if is_tense(self.new_mode, degree) else degree for degree in degrees]
 
     def _pads(self, degrees: list) -> dict[str, list[Note]]:
         """
@@ -430,11 +432,16 @@ class _Composer:
 
     def _drums(self, bars: int) -> dict[str, list[Note]]:
         """
-        Repeat the drum rhythms of the style.
+        Repeat the drum rhythms of the style, with its fill at the end of each phrase.
         """
+        drums, fill = self.accompaniment.drums, self.accompaniment.fill
         return {
-            drum: [Note(DRUM_NOTES[drum] if beats > 0 else None, abs(beats)) for beats in rhythm] * bars
-            for drum, rhythm in self.accompaniment.drums.items()
+            drum: [
+                Note(DRUM_NOTES[drum] if beats > 0 else None, abs(beats))
+                for bar in range(1, bars + 1)
+                for beats in (rhythm if bar % PHRASE_BARS else fill.get(drum, rhythm))
+            ]
+            for drum, rhythm in drums.items()
         }
 
     def _accompany(self, pattern: list, start: int, degrees: list) -> list[Note]:

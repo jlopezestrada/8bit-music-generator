@@ -4,7 +4,7 @@ from app.composer import SECTION_BARS, compose_song, compose_versions
 from app.notes import SEMITONES, note_name, note_to_frequency
 from app.song import BEATS_PER_BAR, Note
 from app.styles import STYLES
-from app.theory import MAJOR, MINOR, SCALES, scale_mode
+from app.theory import SCALES, scale_mode
 
 SEEDS = range(20)
 
@@ -24,6 +24,15 @@ def _lead_bars(song):
             bars[-1][1].append(note)
             beat += note.beats
     return bars
+
+def _places(song):
+    """
+    Get the melody as places in the scale of the song and beats.
+    """
+    return [
+        (note.pitch and song.lead_scale.index(note.pitch), note.beats)
+        for section in song.sections for note in section.tracks["lead"]
+    ]
 
 def _names(song):
     """
@@ -147,8 +156,8 @@ def test_wrong_sections(sections):
 @pytest.mark.parametrize("style", STYLES)
 def test_versions_share_the_melody(style):
     """
-    Test that the versions of a song have the same rhythm and key, and the same notes too
-    unless they change between major and minor.
+    Test that the versions of a song have the same rhythm and key, and the same places of
+    their scale as notes.
     """
     for seed in SEEDS:
         original = compose_song(style, seconds=60, seed=seed)
@@ -157,25 +166,20 @@ def test_versions_share_the_melody(style):
             assert scale_mode(version.scale) == scale_mode(STYLES[name].scale)
             assert STYLES[name].tempo[0] <= version.tempo <= STYLES[name].tempo[1]
 
-            leads = [[note for section in song.sections for note in section.tracks["lead"]] for song in (original, version)]
-            assert [note.beats for note in leads[0]] == [note.beats for note in leads[1]]
-            distances = {b - a for a, b in zip(*(_semitones(_pitches(song, "lead")) for song in (original, version)))}
-            change = {"major": {0, 1}, "minor": {0, -1}}[scale_mode(version.scale)]
-            assert distances <= (change if scale_mode(version.scale) != scale_mode(original.scale) else {0})
+            assert _places(version) == _places(original)
 
 @pytest.mark.parametrize("melody", STYLES)
 @pytest.mark.parametrize("style", STYLES)
 def test_versions_fit_their_scale(style, melody):
     """
-    Test that every note of a version is in its major or minor scale, and that no chord is
-    diminished.
+    Test that every note of a version is in its scale, and that no chord is tense.
     """
     for seed in SEEDS:
         song = compose_song(style, melody=melody, seconds=60, seed=seed)
-        allowed = {(SEMITONES.index(song.key) + tone) % 12 for tone in {"major": MAJOR, "minor": MINOR}[scale_mode(song.scale)]}
+        allowed = {(SEMITONES.index(song.key) + tone) % 12 for tone in SCALES[scale_mode(song.scale)]}
         for track in ("lead", "harmony", "bass", "pad_1", "pad_2", "pad_3"):
             assert {pitch % 12 for pitch in _semitones(_pitches(song, track))} <= allowed
-        assert not any(chord.endswith("dim") for section in song.sections for chord in section.chords)
+        assert not any(chord.endswith(("dim", "aug")) for section in song.sections for chord in section.chords)
 
 def test_version_in_its_own_style():
     """
@@ -236,7 +240,7 @@ def test_edits_apply_to_every_version():
     """
     versions = compose_versions("calm", key="C", seed=5, edits={"theme.1": [(9, 4)]})
     for song in versions.values():
-        assert _lead_bars(song)[0] == ("theme.1", [Note("E5" if scale_mode(song.scale) == "major" else "D#5", 4)])
+        assert _lead_bars(song)[0] == ("theme.1", [Note(song.lead_scale[9], 4)])
 
 @pytest.mark.parametrize("edits", [
     {"intro.1": [(7, 4)]}, {"theme-1.1": [(7, 4)]}, {"theme.9": [(7, 4)]}, {"theme": [(7, 4)]},

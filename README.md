@@ -64,11 +64,11 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 
 | Option | Default | Allowed |
 | --- | --- | --- |
-| `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient` |
+| `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient`, `mystery`, `boss`, `sad`, `playful`, `journey`, `wonder`, `dance` |
 | `sound` | `8bit` | `8bit`, `console`, `arcade`, `modern` |
 | `mute` | none | instruments to leave out: `lead`, `harmony`, `bass`, `pads`, `drums` |
 | `key` | random | `C`, `C#`, `D` ... `B` |
-| `scale` | set by the style | `major`, `minor`, `major_pentatonic`, `minor_pentatonic` |
+| `scale` | set by the style | `major`, `minor`, `major_pentatonic`, `minor_pentatonic`, `harmonic_minor`, `dorian`, `phrygian`, `lydian`, `mixolydian` |
 | `tempo` | set by the style | 40 to 240 beats per minute |
 | `seconds` | a 16-bar loop | 30 to 600, approximate |
 | `sections` | set by `seconds` | `intro`, `theme`, `episode-1`, `episode-2` ... and `ending`, which can only be the last one. Up to 600 seconds |
