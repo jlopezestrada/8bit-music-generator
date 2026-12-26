@@ -4,6 +4,7 @@
 import { $, clock } from "./page.js";
 import { Player } from "./player.js";
 import { Roll } from "./roll.js";
+import { Stage } from "./stage.js";
 
 const MAX_WHOLE = 64; // beats of the longest song that is drawn whole
 const MAX_GAPLESS = 300; // seconds of the longest loop that is kept in memory
@@ -21,6 +22,8 @@ export class Screen {
   roll = new Roll($("roll"), INSTRUMENTS);
   sections = []; // those of the song, with the beats where they start and end
   focus; // the section to draw while it is edited, instead of the one that plays
+  #stage = new Stage(() => this.draw());
+  #audio;
   #tempo;
   #drawnTime;
 
@@ -38,13 +41,14 @@ export class Screen {
 
   // Gets a song ready to play, from a number of seconds.
   async load(song, audio, position) {
-    const isLoop = song.sections.at(-1).name !== "ending";
-    await this.player.load(audio, { gapless: isLoop && song.seconds <= MAX_GAPLESS, loop: $("loop").checked });
+    await this.player.load(audio, { gapless: isLoop(song) && song.seconds <= MAX_GAPLESS, loop: $("loop").checked });
+    this.#audio = audio;
     this.player.seek(position);
   }
 
-  // Shows a song, and calls a function when someone opens one of its sections.
-  show(song, tracks, openSection = () => {}) {
+  // Shows a song, with its title and the name for its files. It calls a function when
+  // someone opens one of its sections.
+  show(song, tracks, { title, file, openSection = () => {} }) {
     let beat = 0;
     this.sections = song.sections.map((section) => {
       const start = beat;
@@ -53,9 +57,10 @@ export class Screen {
     });
     this.#tempo = song.tempo;
     this.focus = undefined;
+    this.#stage.show({ song, audio: this.#audio, title, file, isLoop: isLoop(song) });
     this.redraw(tracks);
     $("seek").max = this.player.duration;
-    $("roll").hidden = $("player").hidden = false;
+    $("player").hidden = false;
     $("sections").replaceChildren(...this.sections.map((section) => {
       const element = document.createElement("div");
       element.textContent = element.title = section.name;
@@ -71,7 +76,20 @@ export class Screen {
   // Draws the notes again after they change.
   redraw(tracks) {
     this.roll.load(this.sections, tracks);
+    this.#stage.load(this.sections, tracks);
     this.draw();
+  }
+
+  // Takes the ids of the instruments that do not play.
+  mute(instruments) {
+    this.roll.mute(instruments);
+    this.#stage.mute(INSTRUMENTS.filter(({ id }) => instruments.includes(id)).flatMap(({ tracks }) => tracks));
+    this.draw();
+  }
+
+  // Shows the notes, without an animation.
+  showNotes() {
+    this.#stage.view = "notes";
   }
 
   get beat() {
@@ -98,7 +116,13 @@ export class Screen {
     const playing = this.sections.findIndex((section) => this.beat < section.end);
     const index = playing < 0 ? this.sections.length - 1 : playing; // the last chord can ring on
     [...$("sections").children].forEach((element, i) => element.classList.toggle("current", i === index));
-    if (this.focus) this.roll.draw(this.beat, this.sections.indexOf(this.focus), false);
+    if (!$("scene").hidden) this.#stage.draw(this.beat);
+    else if (this.focus) this.roll.draw(this.beat, this.sections.indexOf(this.focus), false);
     else this.roll.draw(this.beat, index, this.sections.at(-1).end <= MAX_WHOLE);
   }
+}
+
+// A song without an ending repeats without a gap.
+function isLoop(song) {
+  return song.sections.at(-1).name !== "ending";
 }

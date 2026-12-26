@@ -26,7 +26,9 @@
         <h2 id="file-title">Any song in 8 bits</h2>
         <p id="file-details">Open a MIDI file, or start with a famous melody.</p>
       </div>
+      <div id="views" class="views" role="group" aria-label="What to see" hidden></div>
       <canvas id="roll" role="img" aria-label="Notes of the song" hidden></canvas>
+      <canvas id="scene" class="scene" role="img" aria-label="Animation of the song" hidden></canvas>
       <div id="player" hidden>
         <div id="sections" class="sections" aria-hidden="true"></div>
         <input id="seek" type="range" min="0" step="0.1" value="0" aria-label="Position in the song">
@@ -42,7 +44,9 @@
           <button type="button" class="action" value="wav"><b>WAV</b><small>Full quality</small></button>
           <button type="button" class="action" value="mid"><b>MIDI</b><small>The notes of this version</small></button>
           <button type="button" class="action" value="zip"><b>Tracks</b><small>A WAV per instrument</small></button>
+          <button type="button" class="action" value="video" aria-expanded="false" aria-controls="video"><b>Video</b><small>An animation, to share</small></button>
         </div>
+        <div id="video" class="melody video" hidden></div>
       </div>
     </section>
 

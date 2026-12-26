@@ -42,9 +42,10 @@ export class Roll {
     this.#selected = note;
   }
 
-  // Get the beat at a horizontal position of the last drawing.
+  // Get the beat at a horizontal position of the last drawing, without its swing.
   beatAt(x) {
-    return this.#start + x / this.#canvas.clientWidth * (this.#end - this.#start);
+    const beat = this.#start + x / this.#canvas.clientWidth * (this.#end - this.#start);
+    return straight(beat, this.#sections.find(({ end }) => beat < end) ?? this.#sections.at(-1));
   }
 
   // Draws the section with the given index, or the whole song if it is short.
@@ -99,7 +100,8 @@ export class Roll {
     }
 
     if (this.#selected) {
-      const { pitch, start: left, end: right } = this.#selected;
+      const { pitch, section } = this.#selected;
+      const [left, right] = [swung(this.#selected.start, section), swung(this.#selected.end, section)];
       const row = pitch ? rowOf(pitch) : (this.#high + this.#low) / 2; // a rest goes in the middle
       context.strokeStyle = colors.getPropertyValue("--screen-ink");
       context.lineWidth = 2;
@@ -113,14 +115,32 @@ export class Roll {
   }
 }
 
-function placeNotes(section, track) {
+// Get the notes of a track of a section, with the beats where they start and end.
+export function placeNotes(section, track) {
   let beat = section.start;
   const notes = [];
   for (const { pitch, beats } of section.tracks[track] ?? []) {
-    if (pitch) notes.push({ track, start: beat, end: beat + beats, row: rowOf(pitch) });
+    if (pitch) notes.push({ track, start: swung(beat, section), end: swung(beat + beats, section), row: rowOf(pitch) });
     beat += beats;
   }
   return notes;
+}
+
+// Get when a beat plays with the swing of its section, which delays the second half of each beat.
+function swung(beat, { swing }) {
+  if (!swing) return beat;
+  const whole = Math.floor(beat);
+  const part = beat - whole;
+  const half = 0.5 + swing / 6;
+  return whole + (part < 0.5 ? part * 2 * half : half + (part - 0.5) * 2 * (1 - half));
+}
+
+// Get the beat that plays at another one with the swing of its section.
+function straight(beat, { swing }) {
+  const whole = Math.floor(beat);
+  const part = beat - whole;
+  const half = 0.5 + swing / 6;
+  return whole + (part < half ? part / half : 1 + (part - half) / (1 - half)) / 2;
 }
 
 // Get the semitones from C0 to a note.

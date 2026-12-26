@@ -57,7 +57,7 @@ async function start() {
   $("transpose").addEventListener("input", showPitch);
   $("form").addEventListener("submit", (event) => event.preventDefault());
   $("form").addEventListener("change", (event) => { if (event.target.id !== "file" && source) convert(); });
-  for (const button of $("downloads").children) button.addEventListener("click", () => downloadSong(button));
+  for (const button of $("downloads").querySelectorAll(":not([value=video])[value]")) button.addEventListener("click", () => downloadSong(button));
   window.addEventListener("hashchange", openLink);
   openLink();
 }
@@ -144,7 +144,7 @@ function show(opened, song) {
   const isNew = current?.source !== opened;
   opened.voices = song.voices;
   current = { source: opened, song };
-  screen.show(song, options.sounds[song.sound].tracks);
+  screen.show(song, options.sounds[song.sound].tracks, { title: opened.name, file: `${opened.name}-${song.sound}` });
 
   const [, longest] = options.seconds;
   $("file-title").textContent = opened.name;
