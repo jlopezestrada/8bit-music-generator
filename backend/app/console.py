@@ -49,9 +49,10 @@ def render_console(song: Song) -> Iterator[np.ndarray]:
         np.ndarray: Mono samples from -1 to 1, with shape (samples, 1).
     """
     samples_per_beat = SAMPLE_RATE * 60 / song.tempo
+    volumes = {track: volume * song.level(track) for track, volume in VOLUMES.items()}
     note = cache(play_note) # songs repeat many notes, so each one is made only once
     for section in song.sections:
-        mix = mix_tracks(section, VOLUMES, samples_per_beat, note)
+        mix = mix_tracks(section, volumes, samples_per_beat, note)
         yield np.tanh(mix)[:, np.newaxis] # rounds off loud peaks, so they never distort harshly
 
 def mix_tracks(section: Section, volumes: dict, samples_per_beat: float, note: Callable) -> np.ndarray:

@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.composer import MAX_SECONDS, MAX_SEED, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO
+from app.composer import MAX_LEVEL, MAX_SECONDS, MAX_SEED, MAX_TEMPO, MIN_LEVEL, MIN_SECONDS, MIN_TEMPO
 from app.effects import MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
 from app.midi_reader import MAX_TRANSPOSE, ROLES
@@ -63,6 +63,14 @@ class SongRequest(BaseModel):
         description="Bars of the melody to change, by the names in lead_bars of the song's JSON file. Each note is "
         "its place in lead_scale, or null for a rest, and its beats"
     )
+    chords: list[Annotated[int, Field(ge=1, le=7)]] | None = Field(
+        default=None, examples=[[1, 5, 6, 4]],
+        description="Chords of the first four bars of the theme, or of all eight, by their place in scale_chords"
+    )
+    swing: int = Field(default=0, ge=0, le=100, description="How much longer the first half of each beat is")
+    levels: dict[Literal[*PARTS], Annotated[int, Field(ge=MIN_LEVEL, le=MAX_LEVEL)]] = Field(
+        default={}, examples=[{"bass": 150}], description="Volume of some instruments, as a percentage of the usual one"
+    )
 
 class SectionSummary(BaseModel):
     name: str
@@ -92,6 +100,7 @@ class SongResponse(SavedSong):
     melody: str | None
     seed: int
     lead_scale: list[str]
+    scale_chords: list[str]
 
 class ConvertRequest(BaseModel):
     sound: Literal[*SOUNDS] = "8bit"

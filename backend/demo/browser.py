@@ -29,7 +29,7 @@ def make_song(params: str) -> str:
     """
     options, sound, muted = _read_options(params)
     song = compose_song(**options)
-    return json.dumps({**_describe(song, sound, muted), "lead_scale": song.lead_scale})
+    return json.dumps({**_describe(song, sound, muted), "lead_scale": song.lead_scale, "scale_chords": song.scale_chords})
 
 def convert_midi(contents: bytes, params: str) -> str:
     """

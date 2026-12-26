@@ -58,7 +58,7 @@ def render_handheld(song: Song) -> Iterator[np.ndarray]:
     note = cache(_play_note) # songs repeat many notes, so each one is made only once
     for section in song.sections:
         mix = sum(
-            np.outer(mix_tracks(section, {track: volume}, samples_per_beat, note), SIDES[track])
+            np.outer(mix_tracks(section, {track: volume * song.level(track)}, samples_per_beat, note), SIDES[track])
             for track, volume in VOLUMES.items()
         )
         yield np.tanh(mix) # rounds off loud peaks, so they never distort harshly
