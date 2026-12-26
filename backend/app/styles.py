@@ -9,7 +9,8 @@ class Style:
     Patterns list (chord tone, beats) pairs for one bar. Chord tones are 0 for the
     root, 1 for the third, 2 for the fifth, 3 for the root an octave up, or None
     for a rest. Drums have a rhythm for each of the kick, snare and hat, or none. The
-    fill has the drums that change in the last bar of each phrase.
+    fill has the drums that change in the last bar of each phrase. The swing is a
+    percentage, as in compose_song.
     """
     description: str
     scale: str
@@ -20,6 +21,10 @@ class Style:
     bass: list[tuple]
     drums: dict[str, tuple] = field(default_factory=dict)
     fill: dict[str, tuple] = field(default_factory=dict)
+    beats_per_bar: int = 4 # one of METERS
+    swing: int = 0
+
+METERS = (3, 4)
 
 STYLES = {
     "adventure": Style(
@@ -166,5 +171,57 @@ STYLES = {
         bass=[(0, 0.5), (3, 0.5)] * 4,
         drums={"kick": (1, 1, 1, 1), "snare": (-1, 1, -1, 1), "hat": (-0.5, 0.5) * 4},
         fill={"snare": (-1, 1, -0.5, 0.5, 0.25, 0.25, 0.25, 0.25)},
+    ),
+    "waltz": Style(
+        description="An elegant dance in three",
+        scale="major",
+        tempo=(144, 172),
+        rhythms=[(2, 1), (1, 1, 1), (1.5, 0.5, 1), (1, 0.5, 0.5, 1), (2, 0.5, 0.5)],
+        endings=[(3,), (2, -1), (1, 2)],
+        harmony=[(None, 1), (1, 0.5), (2, 0.5), (1, 0.5), (2, 0.5)],
+        bass=[(0, 1), (None, 2)],
+        drums={"kick": (1, -2), "hat": (-1, 1, 1)},
+        fill={"snare": (-1, 1, 0.5, 0.5)},
+        beats_per_bar=3,
+    ),
+    "jazz": Style(
+        description="Relaxed, with swing",
+        scale="dorian",
+        tempo=(112, 136),
+        rhythms=[
+            (0.5, 0.5, 0.5, 0.5, 1, -1),
+            (1, 0.5, 0.5, -0.5, 0.5, 1),
+            (-0.5, 0.5, 1, 0.5, 0.5, 1),
+            (1.5, 0.5, -0.5, 0.5, 1),
+            (0.5, 0.5, 1, -0.5, 1.5),
+        ],
+        endings=[(1, 0.5, 1.5, -1), (2.5, -1.5), (0.5, 0.5, 2, -1)],
+        harmony=[(2, 0.5), (None, 1), (1, 0.5), (None, 1), (3, 0.5), (None, 0.5)],
+        bass=[(0, 1), (1, 1), (2, 1), (3, 1)],
+        drums={"kick": (1, -3), "snare": (-1, 1, -1, 1), "hat": (1, 0.5, 0.5, 1, 0.5, 0.5)},
+        fill={"snare": (-1, 1, -0.5, 0.5, 0.5, 0.5)},
+        swing=100,
+    ),
+    "western": Style(
+        description="Dust, horses and long roads",
+        scale="minor",
+        tempo=(108, 126),
+        rhythms=[(2, 0.5, 0.5, 1), (1.5, 0.5, 2), (0.5, 0.5, 3), (3, 0.5, 0.5), (1, 0.5, 0.5, 2)],
+        endings=[(4,), (3, -1), (1, 3)],
+        harmony=[(0, 0.5), (2, 0.25), (2, 0.25), (3, 0.5), (2, 0.25), (2, 0.25)] * 2,
+        bass=[(0, 1), (2, 1)] * 2,
+        drums={"kick": (1, -1, 1, -1), "snare": (-1, 1, -1, 1), "hat": (0.5, 0.25, 0.25) * 4},
+        fill={"snare": (0.5, 0.25, 0.25) * 4},
+    ),
+    "island": Style(
+        description="Sunny and easy",
+        scale="major",
+        tempo=(92, 108),
+        rhythms=[(0.5, 1, 0.5, 1, 1), (1, 0.5, 1, 0.5, 1), (0.5, 0.5, 0.5, 1, 0.5, 1), (1.5, 1, 1.5), (1, 1, 0.5, 1.5)],
+        endings=[(1, 1, -2), (1.5, 2.5), (0.5, 1, 2.5)],
+        harmony=[(None, 0.5), (1, 0.25), (2, 0.25)] * 4,
+        bass=[(0, 1.5), (0, 0.5), (None, 0.5), (2, 0.5), (3, 1)],
+        drums={"kick": (1.5, 0.5, 1, 1), "snare": (-2, 1, -1), "hat": (0.5,) * 8},
+        fill={"snare": (-2, 1, 0.25, 0.25, 0.5)},
     ),
 }

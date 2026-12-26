@@ -34,7 +34,7 @@ Open http://127.0.0.1:8000, pick a style and press **Make a song**. You can list
 
 **The same melody in every style** turns a song into versions of itself: a calm one for a town, a tense one for a battle, a bold one for a victory. They share the melody and the key, and have their own tempo, chords and drums, so a whole game sounds connected. Download each one, or all of them together.
 
-**Edit the melody** opens an editor under the player. Choose a note with the arrows, or click on it, then make it higher or lower, silence it, split it in two or join it with the next one. You hear each change at once. A change to the theme also applies each time that the theme returns, and to the versions in other styles. The new notes stay in the scale of the song, and the chords, bass and drums do not change.
+**Edit the melody** opens an editor under the player. Choose a note with the arrows, or click on it, then make it higher or lower, silence it, split it in two or join it with the next one. You hear each change at once. A change to the theme also applies each time that the theme returns, and to the versions in other styles. A waltz has bars of three beats, so it plays the second half of a longer bar twice as fast. The new notes stay in the scale of the song, and the chords, bass and drums do not change.
 
 **Chords and swing** changes the chord of each bar of the theme. The melody keeps its rhythm and moves to fit them, and the bass and harmony follow. The swing makes the first half of each beat longer, as in jazz. Under the name of each **instrument** there is a slider for its volume.
 
@@ -73,7 +73,7 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 
 | Option | Default | Allowed |
 | --- | --- | --- |
-| `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient`, `mystery`, `boss`, `sad`, `playful`, `journey`, `wonder`, `dance` |
+| `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient`, `mystery`, `boss`, `sad`, `playful`, `journey`, `wonder`, `dance`, `waltz`, `jazz`, `western`, `island` |
 | `sound` | `8bit` | `8bit`, `console`, `handheld`, `computer`, `arcade`, `16bit`, `modern` |
 | `mute` | none | instruments to leave out: `lead`, `harmony`, `bass`, `pads`, `drums` |
 | `key` | random | `C`, `C#`, `D` ... `B` |
@@ -83,7 +83,7 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 | `sections` | set by `seconds` | `intro`, `theme`, `episode-1`, `episode-2` ... and `ending`, which can only be the last one. Up to 600 seconds |
 | `seed` | random | 0 to 2147483647 |
 | `chords` | from the seed | 4 or 8 numbers from 1 to 7: the chords of the theme, by their place in the scale |
-| `swing` | 0 | 0 to 100 percent |
+| `swing` | set by the style | 0 to 100 percent |
 | `levels` | 100 | the volume of some instruments, from 10 to 200 percent, such as `bass=150` |
 | `melody` | its own | a style. The song is a version of the one with that style and the same seed |
 

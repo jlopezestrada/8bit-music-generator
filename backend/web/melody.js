@@ -3,7 +3,6 @@
 
 import { rowOf } from "./roll.js";
 
-const BEATS_PER_BAR = 4;
 const PARTS = 4; // steps of a beat, the shortest note
 const A4_ROW = 57;
 
@@ -122,7 +121,7 @@ export class MelodyEditor {
     let beat = 0;
     if (bars.length) {
       for (const note of section.tracks.lead) {
-        bars[Math.floor(beat / BEATS_PER_BAR)].push(note);
+        bars[Math.floor(beat / section.beats_per_bar)].push(note);
         beat += note.beats;
       }
     }

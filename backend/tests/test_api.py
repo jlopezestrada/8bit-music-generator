@@ -218,7 +218,7 @@ def test_create_song_uses_defaults(client):
     {"sections": []},
     {"seed": -1},
     {"mute": ["piano"]},
-    {"edits": {"theme.1": [[7, 3]]}},
+    {"edits": {"theme.1": [[7, 2]]}},
     {"edits": {"theme.1": [["C4", 4]]}},
     {"mute": ["lead", "harmony", "bass"]}, # nothing left to play
 ])

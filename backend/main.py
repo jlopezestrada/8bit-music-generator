@@ -31,7 +31,7 @@ def main(args: list | None = None):
                         help="style of another song with the same seed, to make a version of it with the same melody")
     parser.add_argument("--chords", type=int, nargs="+", metavar="CHORD",
                         help="chords of the first 4 bars of the theme, or of all 8, as numbers from 1 to 7 of the scale")
-    parser.add_argument("--swing", type=int, default=0, help="percentage of swing, from 0 to 100")
+    parser.add_argument("--swing", type=int, help="percentage of swing from 0 to 100, set by the style by default")
     parser.add_argument("--levels", type=_level, nargs="+", default=[], metavar="INSTRUMENT=PERCENT",
                         help="volume of some instruments, such as bass=150 lead=80")
     parser.add_argument("--versions", action="store_true", help="save the song in every style, all with the same melody")

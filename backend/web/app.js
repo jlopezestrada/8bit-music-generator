@@ -6,7 +6,6 @@ import {
 import { INSTRUMENTS, Screen } from "./screen.js";
 import { SectionEditor } from "./sections.js";
 
-const BEATS_PER_BAR = 4;
 const EDIT_DELAY = 600; // milliseconds without changes before the song is made again
 const PARAMS = [
   "style", "melody", "sound", "mute", "levels", "seconds", "sections", "key", "scale", "tempo", "swing", "seed", "chords", "edits",
@@ -47,7 +46,7 @@ async function start() {
     $("edit-chords").setAttribute("aria-expanded", !$("arrange").hidden);
   });
   $("swing").addEventListener("input", showSwing);
-  $("swing").addEventListener("change", () => openSong({ ...wanted, swing: Number($("swing").value) || "" }));
+  $("swing").addEventListener("change", () => openSong({ ...wanted, swing: $("swing").value }));
   $("roll").addEventListener("click", selectNote);
   $("roll").addEventListener("keydown", pressKey);
   for (const button of $("melody-tools").children) button.addEventListener("click", () => editMelody(button.value));
@@ -119,7 +118,8 @@ function showLength() {
 
   $("sections-field").hidden = selected("length") !== "own";
   const [slowest, fastest] = expectedTempo();
-  const barSeconds = (tempo) => BEATS_PER_BAR * 60 / tempo;
+  const { beats_per_bar: beatsPerBar } = options.styles[selected("style")];
+  const barSeconds = (tempo) => beatsPerBar * 60 / tempo;
   editor.maxBars = Math.floor(options.seconds[1] / barSeconds(slowest));
   const length = `${editor.bars} bars, about ${clock(editor.bars * barSeconds((slowest + fastest) / 2))} minutes.`;
   const end = editor.names.at(-1) === "ending" ? "Without the ending, it is a loop." : "It has no ending, so it is a loop.";
@@ -293,7 +293,7 @@ function showSong(params, song) {
   const name = `${title(song.style)} in ${song.key} ${words(song.scale)}`;
   const details = [
     song.melody && `version of ${title(song.melody)}`, params.edits && "edited melody", params.chords && "your chords",
-    params.swing && `swing ${params.swing}%`, `seed ${song.seed}`,
+    song.sections[0].swing && `swing ${Math.round(100 * song.sections[0].swing)}%`, `seed ${song.seed}`,
   ].filter(Boolean);
   $("song-title").textContent = name;
   $("song-details").textContent =
@@ -334,7 +334,7 @@ function showInstruments() {
 
 function showChords() {
   const { song, sections, params } = current;
-  $("swing").value = params.swing || 0;
+  $("swing").value = 100 * sections[0].swing;
   showSwing();
   const theme = sections.find(({ name }) => name === "theme");
   $("chords-field").hidden = !theme;
@@ -402,7 +402,7 @@ function editMelody(action) {
     melody.play();
   } else if (action === "hear") {
     const { section, bar } = melody.selected;
-    player.seek((section.start + bar * BEATS_PER_BAR) * 60 / current.song.tempo);
+    player.seek((section.start + bar * section.beats_per_bar) * 60 / current.song.tempo);
     player.play();
   } else if (action === "undo") {
     openSong({ ...wanted, edits: undone.pop() });

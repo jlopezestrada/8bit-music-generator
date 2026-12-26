@@ -67,7 +67,9 @@ class SongRequest(BaseModel):
         default=None, examples=[[1, 5, 6, 4]],
         description="Chords of the first four bars of the theme, or of all eight, by their place in scale_chords"
     )
-    swing: int = Field(default=0, ge=0, le=100, description="How much longer the first half of each beat is")
+    swing: int | None = Field(
+        default=None, ge=0, le=100, description="How much longer the first half of each beat is. The style's own by default"
+    )
     levels: dict[Literal[*PARTS], Annotated[int, Field(ge=MIN_LEVEL, le=MAX_LEVEL)]] = Field(
         default={}, examples=[{"bass": 150}], description="Volume of some instruments, as a percentage of the usual one"
     )

@@ -2,7 +2,7 @@ import pytest
 
 from app.composer import SECTION_BARS, compose_song, compose_versions
 from app.notes import SEMITONES, note_name, note_to_frequency
-from app.song import BEATS_PER_BAR, Note
+from app.song import Note
 from app.styles import STYLES
 from app.theory import SCALES, scale_mode
 
@@ -19,8 +19,8 @@ def _lead_bars(song):
     for section in song.sections:
         beat = 0
         for note in section.tracks.get("lead", []) if section.lead_bars else []:
-            if beat % BEATS_PER_BAR == 0:
-                bars.append((section.lead_bars[int(beat // BEATS_PER_BAR)], []))
+            if beat % section.beats_per_bar == 0:
+                bars.append((section.lead_bars[int(beat // section.beats_per_bar)], []))
             bars[-1][1].append(note)
             beat += note.beats
     return bars
@@ -156,8 +156,8 @@ def test_wrong_sections(sections):
 @pytest.mark.parametrize("style", STYLES)
 def test_versions_share_the_melody(style):
     """
-    Test that the versions of a song have the same rhythm and key, and the same places of
-    their scale as notes.
+    Test that the versions of a song have the same key and the same places of their scale as
+    notes, and also the same rhythm if their bars are as long.
     """
     for seed in SEEDS:
         original = compose_song(style, seconds=60, seed=seed)
@@ -166,7 +166,11 @@ def test_versions_share_the_melody(style):
             assert scale_mode(version.scale) == scale_mode(STYLES[name].scale)
             assert STYLES[name].tempo[0] <= version.tempo <= STYLES[name].tempo[1]
 
-            assert _places(version) == _places(original)
+            if STYLES[name].beats_per_bar == STYLES[style].beats_per_bar:
+                assert _places(version) == _places(original)
+            else:
+                assert [place for place, _ in _places(version)] == [place for place, _ in _places(original)]
+                assert version.sections[0].beats / STYLES[name].beats_per_bar == original.sections[0].beats / STYLES[style].beats_per_bar
 
 @pytest.mark.parametrize("melody", STYLES)
 @pytest.mark.parametrize("style", STYLES)
@@ -240,11 +244,11 @@ def test_edits_apply_to_every_version():
     """
     versions = compose_versions("calm", key="C", seed=5, edits={"theme.1": [(9, 4)]})
     for song in versions.values():
-        assert _lead_bars(song)[0] == ("theme.1", [Note(song.lead_scale[9], 4)])
+        assert _lead_bars(song)[0] == ("theme.1", [Note(song.lead_scale[9], song.sections[0].beats_per_bar)])
 
 @pytest.mark.parametrize("edits", [
     {"intro.1": [(7, 4)]}, {"theme-1.1": [(7, 4)]}, {"theme.9": [(7, 4)]}, {"theme": [(7, 4)]},
-    {"theme.1": [(15, 4)]}, {"theme.1": [(-1, 4)]}, {"theme.1": [(7, 3)]}, {"theme.1": []}, {"theme.1": [(7, 0), (7, 4)]},
+    {"theme.1": [(15, 4)]}, {"theme.1": [(-1, 4)]}, {"theme.1": [(7, 2)]}, {"theme.1": []}, {"theme.1": [(7, 0), (7, 4)]},
     {"theme.1": [(7, 3.9), (7, 0.1)]}, {"theme.1": [(7, 5), (7, -1)]}, {"theme.1": [(7, None)]},
 ])
 def test_wrong_edits(edits):
@@ -253,6 +257,32 @@ def test_wrong_edits(edits):
     """
     with pytest.raises(ValueError, match="edits must"):
         compose_song(seed=1, edits=edits)
+
+def test_bars_of_three_beats():
+    """
+    Test that a waltz has three beats in each bar of every track, and that the melody of
+    another style fits in them: the second half of each of its bars goes twice as fast.
+    """
+    song = compose_song("waltz", seconds=60, seed=5)
+    assert 50 < song.seconds < 70
+    for section in song.sections:
+        assert section.beats == 3 * len(section.chords)
+        assert all(sum(note.beats for note in notes) == section.beats for notes in section.tracks.values())
+
+    edits = {"theme.1": [(7, 1), (8, 0.5), (9, 0.5), (10, 1), (11, 1)]}
+    options = {"melody": "adventure", "seed": 5, "edits": edits}
+    assert [note.beats for note in compose_song("waltz", **options).sections[0].tracks["lead"][:5]] == [1, 0.5, 0.5, 0.5, 0.5]
+    edits = {"theme.1": [(7, 1), (8, 1), (9, 0.5), (10, 0.5)]}
+    options = {"melody": "waltz", "seed": 5, "edits": edits}
+    assert [note.beats for note in compose_song("adventure", **options).sections[0].tracks["lead"][:4]] == [2, 1, 0.5, 0.5]
+
+def test_styles_have_their_own_swing():
+    """
+    Test that jazz has swing, unless another one is chosen.
+    """
+    assert compose_song("jazz", seed=1).sections[0].swing == 1
+    assert compose_song("jazz", seed=1, swing=0).sections[0].swing == 0
+    assert compose_song("calm", seed=1).sections[0].swing == 0
 
 def test_drums_follow_the_song():
     """
