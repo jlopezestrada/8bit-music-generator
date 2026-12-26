@@ -1,4 +1,4 @@
-// Asks the API for songs and sound effects. The public demo replaces this file with one that needs no
+// Asks the API for songs, jingles and sound effects. The public demo replaces this file with one that needs no
 // server, so everything that depends on the server is here.
 
 export const headerLink = { text: "API", href: "/docs" };
@@ -23,6 +23,16 @@ export async function makeFile(song, extension) {
 // Makes a ZIP with an OGG file of the song in every style.
 export async function makeVersions(params) {
   return (await post("/versions.zip", params)).blob();
+}
+
+// Makes a jingle as wav, mp3, ogg or mid.
+export async function makeJingle(kind, options, extension) {
+  return (await send(`/jingles/${kind}.${extension}?${new URLSearchParams(options)}`)).blob();
+}
+
+// Makes a ZIP with a WAV file of every kind of jingle.
+export async function makeJingles(options) {
+  return (await send(`/jingles.zip?${new URLSearchParams(options)}`)).blob();
 }
 
 // Makes a sound effect as wav, mp3 or ogg.

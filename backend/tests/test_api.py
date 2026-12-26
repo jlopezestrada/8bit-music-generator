@@ -8,10 +8,11 @@ from fastapi.testclient import TestClient
 from mido import MidiFile
 from scipy.io import wavfile
 
-from api import app
+from api import WEB_DIR, app
 from api_models import MAX_NOTES, MAX_OCTAVE
 from app import storage
 from app.effects import EFFECTS, make_effect, render_effect
+from app.jingles import JINGLES, make_jingle
 from app.styles import STYLES
 from app.synth import SAMPLE_RATE
 
@@ -271,6 +272,28 @@ def test_download_wrong_effects(client, url):
     """
     assert client.get(url).status_code == 422
 
+def test_download_jingles(client):
+    """
+    Test that the API returns the same jingle in every format, and a set with all of them.
+    """
+    seconds = make_jingle("item", 5, key="E").seconds
+    for extension in ("wav", "ogg", "mp3"):
+        response = client.get(f"/jingles/item.{extension}?seed=5&key=E&sound=console")
+        assert soundfile.info(io.BytesIO(response.content)).duration == pytest.approx(seconds, abs=0.01)
+    notes = MidiFile(file=io.BytesIO(client.get("/jingles/item.mid?seed=5&key=E").content))
+    assert notes.length == pytest.approx(seconds, abs=0.01)
+
+    with ZipFile(io.BytesIO(client.get("/jingles.zip?seed=5").content)) as archive:
+        assert archive.namelist() == [f"{kind}.wav" for kind in JINGLES]
+        assert archive.read("item.wav") == client.get("/jingles/item.wav?seed=5").content
+
+@pytest.mark.parametrize("url", ["/jingles/boing.wav", "/jingles/item.zip", "/jingles/item.wav?sound=loud", "/jingles.zip?length=9"])
+def test_download_wrong_jingles(client, url):
+    """
+    Test that an unknown jingle, format or option returns a 422 error.
+    """
+    assert client.get(url).status_code == 422
+
 def test_web_player_is_served(client):
     """
     Test that the page and every file it needs can be loaded, without hiding the API.
@@ -278,6 +301,6 @@ def test_web_player_is_served(client):
     page = client.get("/")
     assert page.status_code == 200
     assert "8-bit music generator" in page.text
-    for file in ("app.js", "effects.html", "effects.js", "generator.js", "melody.js", "page.js", "player.js", "roll.js", "sections.js", "style.css"):
-        assert client.get(f"/{file}").status_code == 200
+    for file in WEB_DIR.iterdir():
+        assert client.get(f"/{file.name}").status_code == 200
     assert client.get("/docs").status_code == 200

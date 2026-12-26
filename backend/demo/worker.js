@@ -13,7 +13,7 @@ const QUALITY = {
 const WAV_HEADER = 44; // bytes
 const BLOCK = 44100; // samples encoded at a time
 
-const actions = { makeSong, makeFile, makeVersions, makeEffect, makeEffects };
+const actions = { makeSong, makeFile, makeVersions, makeJingle, makeJingles, makeEffect, makeEffects };
 const generator = start();
 generator.catch(() => {}); // each call below reports the problem
 let lastWav = {}; // to not make it again for the MP3 and OGG files
@@ -67,6 +67,16 @@ async function makeVersions({ browser, toPy }, params) {
     files.push(new Uint8Array(await file.arrayBuffer()));
   }
   return toBlob(run(() => browser.make_zip(toPy(names), toPy(files))), "zip");
+}
+
+async function makeJingle({ browser }, kind, options, extension) {
+  const source = extension in QUALITY ? "wav" : extension;
+  const file = toBlob(run(() => browser.make_jingle_file(kind, JSON.stringify(options), source)), source);
+  return extension in QUALITY ? encode(file, extension) : file;
+}
+
+function makeJingles({ browser }, options) {
+  return toBlob(run(() => browser.make_jingles_file(JSON.stringify(options))), "zip");
 }
 
 async function makeEffect({ browser }, kind, options, extension) {

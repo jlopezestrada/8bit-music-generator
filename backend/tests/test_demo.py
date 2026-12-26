@@ -9,7 +9,17 @@ import pytest
 from app.composer import compose_song
 from app.effects import EFFECTS, make_effect, write_effect
 from app.export import WRITERS
-from demo.browser import make_effect_file, make_effects_file, make_file, make_song, make_versions, make_zip
+from app.jingles import JINGLES, make_jingle
+from demo.browser import (
+    make_effect_file,
+    make_effects_file,
+    make_file,
+    make_jingle_file,
+    make_jingles_file,
+    make_song,
+    make_versions,
+    make_zip,
+)
 from demo.build import build
 
 @pytest.mark.parametrize("extension", ["wav", "mid", "zip"])
@@ -66,6 +76,15 @@ def test_demo_makes_versions():
 
     archive = ZipFile(BytesIO(make_zip(["a.ogg", "b.ogg"], [memoryview(b"one"), memoryview(b"two")])))
     assert (archive.namelist(), archive.read("b.ogg")) == (["a.ogg", "b.ogg"], b"two")
+
+def test_demo_makes_jingles():
+    """
+    Test that the demo makes the same jingles as the API and the command line.
+    """
+    file = BytesIO()
+    WRITERS[".mid"](make_jingle("item", 5, key="E"), file, "console")
+    assert bytes(make_jingle_file("item", '{"seed": 5, "key": "E", "sound": "console"}', "mid")) == file.getvalue()
+    assert len(ZipFile(BytesIO(make_jingles_file('{"seed": 5}'))).namelist()) == len(JINGLES)
 
 def test_demo_makes_sound_effects():
     """

@@ -1,5 +1,5 @@
 """
-Makes songs and sound effects inside a web page. worker.js calls these functions.
+Makes songs, jingles and sound effects inside a web page. worker.js calls these functions.
 """
 import json
 from dataclasses import asdict
@@ -8,7 +8,8 @@ from zipfile import ZipFile
 
 from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
-from app.export import SOUNDS, WRITERS, mute
+from app.export import SOUNDS, WRITERS, mute, write_songs
+from app.jingles import JINGLES, make_jingle
 from app.song import Song
 
 songs = [] # every (song, sound) made in this visit
@@ -77,6 +78,38 @@ def make_file(song_id: int, extension: str) -> memoryview:
     song, sound = songs[song_id]
     file = BytesIO()
     WRITERS[f".{extension}"](song, file, sound)
+    return file.getbuffer()
+
+def make_jingle_file(kind: str, params: str, extension: str) -> memoryview:
+    """
+    Make a file of a jingle.
+
+    Args:
+        kind (str): Name of the jingle.
+        params (str): The sound and the other options of make_jingle, as JSON.
+        extension (str): "wav" or "mid".
+
+    Returns:
+        memoryview: Contents of the file.
+    """
+    options, sound, _ = _read_options(params)
+    file = BytesIO()
+    WRITERS[f".{extension}"](make_jingle(kind, **options), file, sound)
+    return file.getbuffer()
+
+def make_jingles_file(params: str) -> memoryview:
+    """
+    Make a ZIP with a WAV file of every kind of jingle.
+
+    Args:
+        params (str): The sound and the other options of make_jingle, as JSON.
+
+    Returns:
+        memoryview: Contents of the file.
+    """
+    options, sound, _ = _read_options(params)
+    file = BytesIO()
+    write_songs({kind: make_jingle(kind, **options) for kind in JINGLES}, file, sound, ".wav")
     return file.getbuffer()
 
 def make_effect_file(kind: str, params: str) -> memoryview:

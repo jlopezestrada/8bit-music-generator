@@ -91,22 +91,17 @@ def write_tracks(song: Song, file: BinaryIO, sound: str):
         sound (str): Name of the sound, one of SOUNDS.
     """
     parts = song.only(SOUNDS[sound].tracks).parts()
-    _write_zip(parts, file, sound, ".wav")
+    write_songs(parts, file, sound, ".wav")
 
-def write_versions(songs: dict[str, Song], file: BinaryIO, sound: str):
+def write_songs(songs: dict[str, Song], file: BinaryIO, sound: str, extension: str = ".ogg"):
     """
-    Write a ZIP with an OGG file for each version of a song.
+    Write a ZIP with an audio file for each song.
 
     Args:
         songs (dict[str, Song]): Songs to write, by the name of their file.
         file (BinaryIO): Open file to write to.
         sound (str): Name of the sound, one of SOUNDS.
-    """
-    _write_zip(songs, file, sound, ".ogg")
-
-def _write_zip(songs: dict[str, Song], file: BinaryIO, sound: str, extension: str):
-    """
-    Write a ZIP with an audio file for each song, by the name of the file.
+        extension (str): Format of the files, one of AUDIO_WRITERS.
     """
     def render(song: Song) -> BinaryIO:
         audio = TemporaryFile()
