@@ -1,5 +1,5 @@
 from app.classics import CLASSICS
-from app.composer import MAX_SECONDS, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO, SECTION_BARS
+from app.composer import MAX_LEVEL, MAX_SECONDS, MAX_TEMPO, MIN_LEVEL, MIN_SECONDS, MIN_TEMPO, SECTION_BARS
 from app.effects import EFFECTS, MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
 from app.jingles import JINGLES
@@ -15,8 +15,8 @@ def list_options() -> dict:
     List the options of songs, jingles, sound effects and MIDI files, so that a web page can show them.
 
     Returns:
-        dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo and
-            seconds, the bars of each section, the tracks of a soundtrack, the kinds of jingle and
+        dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo,
+            seconds and volume, the bars of each section, the tracks of a soundtrack, the kinds of jingle and
             of sound effect, the lowest and highest pitch and length that those can have, the
             famous melodies, and the roles and semitones that the voices of a MIDI file can have.
     """
@@ -28,6 +28,7 @@ def list_options() -> dict:
         "scales": list(SCALES),
         "tempo": [MIN_TEMPO, MAX_TEMPO],
         "seconds": [MIN_SECONDS, MAX_SECONDS],
+        "levels": [MIN_LEVEL, MAX_LEVEL],
         "sections": SECTION_BARS,
         "soundtrack": {
             name: {"title": track.title, "description": track.description, "has_theme": track.has_theme}

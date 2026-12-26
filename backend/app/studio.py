@@ -50,7 +50,7 @@ def render_in_studio(song: Song, channels: dict[str, Channel], drums: dict[str, 
     Yields:
         np.ndarray: Stereo samples from -1 to 1, with shape (samples, 2).
     """
-    studio = _Studio(song.tempo, channels, drums)
+    studio = _Studio(song, channels, drums)
     tail = np.zeros((studio.tail, 2), dtype=np.float32)
     if song.is_loop:
         tail = studio.render(song.sections[-1])[-studio.tail:]
@@ -73,8 +73,9 @@ class _Studio:
     """
     Plays and mixes the sections of one song.
     """
-    def __init__(self, tempo: int, channels: dict[str, Channel], drums: dict[str, Drum]):
-        self.samples_per_beat = SAMPLE_RATE * 60 / tempo
+    def __init__(self, song: Song, channels: dict[str, Channel], drums: dict[str, Drum]):
+        self.samples_per_beat = SAMPLE_RATE * 60 / song.tempo
+        self.level = song.level
         self.echo_delay = round(ECHO_BEATS * self.samples_per_beat)
         # Time for the longest release, the last echo and the reverb to fade out.
         self.tail = SAMPLE_RATE + len(ECHO_VOLUMES) * self.echo_delay + round(REVERB_SECONDS * SAMPLE_RATE)
@@ -100,6 +101,7 @@ class _Studio:
                 sound[start:start + len(wave)] += wave
             if channel.ducked:
                 sound *= ducking
+            sound *= self.level(track)
             mix += sound
             echo += channel.echo * sound
             reverb += channel.reverb * sound
@@ -110,6 +112,7 @@ class _Studio:
             sound = np.zeros_like(mix)
             for start, _, _ in section.timeline(track, self.samples_per_beat):
                 sound[start:start + len(drum.wave)] += drum.volume * drum.wave
+            sound *= self.level(track)
             mix += sound
             reverb += drum.reverb * sound
 

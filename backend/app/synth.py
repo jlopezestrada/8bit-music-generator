@@ -67,29 +67,26 @@ def save_melody(melody: list, filename: str | Path = "melody.wav", volume: float
     soundfile.write(path, render_melody(melody, volume), SAMPLE_RATE, subtype="FLOAT")
     return path
 
-def render_section(section: Section, tempo: int) -> np.ndarray:
+def render_section(section: Section, tempo: int, volumes: dict[str, float] = TRACK_VOLUMES) -> np.ndarray:
     """
     Mix the 8-bit tracks of a section into a single wave.
 
     Args:
         section (Section): Section to render.
         tempo (int): Beats per minute.
+        volumes (dict[str, float]): Volume of each track, from 0 to 1.
 
     Returns:
         np.ndarray: Array of wave samples.
     """
     samples_per_beat = SAMPLE_RATE * 60 / tempo
     mix = np.zeros(round(section.beats * samples_per_beat), dtype=np.float32)
-    for track, volume in TRACK_VOLUMES.items():
-        beat = 0
-        for note in section.tracks.get(track, []):
-            if note.pitch is not None:
-                start = round(beat * samples_per_beat)
-                duration = note.beats * 60 / tempo
-                wave = generate_wave(note_to_frequency(note.pitch), duration, volume)
-                wave = _fade(wave)[:len(mix) - start]
-                mix[start:start + len(wave)] += wave
-            beat += note.beats
+    for track, volume in volumes.items():
+        for beat, pitch, beats in section.played(track):
+            start = round(beat * samples_per_beat)
+            wave = generate_wave(note_to_frequency(pitch), beats * 60 / tempo, volume)
+            wave = _fade(wave)[:len(mix) - start]
+            mix[start:start + len(wave)] += wave
     return mix
 
 def render_8bit(song: Song) -> Iterator[np.ndarray]:
@@ -102,8 +99,9 @@ def render_8bit(song: Song) -> Iterator[np.ndarray]:
     Yields:
         np.ndarray: Mono samples from -1 to 1, with shape (samples, 1).
     """
+    volumes = {track: volume * song.level(track) for track, volume in TRACK_VOLUMES.items()}
     for section in song.sections:
-        yield render_section(section, song.tempo)[:, np.newaxis]
+        yield render_section(section, song.tempo, volumes)[:, np.newaxis]
 
 def _fade(wave: np.ndarray) -> np.ndarray:
     """

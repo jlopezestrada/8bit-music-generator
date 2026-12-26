@@ -36,6 +36,8 @@ Open http://127.0.0.1:8000, pick a style and press **Make a song**. You can list
 
 **Edit the melody** opens an editor under the player. Choose a note with the arrows, or click on it, then make it higher or lower, silence it, split it in two or join it with the next one. You hear each change at once. A change to the theme also applies each time that the theme returns, and to the versions in other styles. The new notes stay in the scale of the song, and the chords, bass and drums do not change.
 
+**Chords and swing** changes the chord of each bar of the theme. The melody keeps its rhythm and moves to fit them, and the bass and harmony follow. The swing makes the first half of each beat longer, as in jazz. Under the name of each **instrument** there is a slider for its volume.
+
 The buttons under **Instruments** switch each instrument on and off, for example to make a version without drums. The downloads have the instruments that you hear.
 
 The address of the page always brings back the song on screen, with the same instruments and your changes to the melody.
@@ -61,6 +63,7 @@ python main.py --sections theme episode-1 theme episode-2 # a long loop, with th
 python main.py --style calm --seed 7 --versions  # the same melody in every style
 python main.py --style calm --sound modern      # a softer sound, with pads and drums
 python main.py --sound modern --mute drums lead # only the harmony, bass and pads
+python main.py --chords 1 5 6 4 --swing 60 --levels bass=150 lead=80
 python main.py --seed 7 --output song.mp3       # a small file
 python main.py --seed 7 --output song.mid       # the notes, as MIDI
 python main.py --seed 7 --output song.zip       # a WAV file for each instrument
@@ -79,6 +82,9 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 | `seconds` | a 16-bar loop | 30 to 600, approximate |
 | `sections` | set by `seconds` | `intro`, `theme`, `episode-1`, `episode-2` ... and `ending`, which can only be the last one. Up to 600 seconds |
 | `seed` | random | 0 to 2147483647 |
+| `chords` | from the seed | 4 or 8 numbers from 1 to 7: the chords of the theme, by their place in the scale |
+| `swing` | 0 | 0 to 100 percent |
+| `levels` | 100 | the volume of some instruments, from 10 to 200 percent, such as `bass=150` |
 | `melody` | its own | a style. The song is a version of the one with that style and the same seed |
 
 The same seed and options always give the same song. Changing only the key, the tempo or the sections keeps the melody.
@@ -143,7 +149,7 @@ curl -o song.wav http://127.0.0.1:8000/songs/<song_id>.wav
 curl -o song.json http://127.0.0.1:8000/songs/<song_id>.json
 ```
 
-The API takes `mute` and `sections` as lists, such as `["drums"]`. The JSON file holds every note of the song, also those of instruments that are muted or that its sound leaves out. Change the ending to `.ogg`, `.mp3`, `.mid` or `.zip` for the other formats, which are made when you ask for them. `GET /options` lists every style, sound, instrument, key, scale and kind of section. `POST /generate` still makes a melody of random notes.
+The API takes `mute`, `sections` and `chords` as lists, such as `["drums"]`, and `levels` as an object, such as `{"bass": 150}`. The JSON file holds every note of the song, also those of instruments that are muted or that its sound leaves out. Change the ending to `.ogg`, `.mp3`, `.mid` or `.zip` for the other formats, which are made when you ask for them. `GET /options` lists every style, sound, instrument, key, scale and kind of section. `POST /generate` still makes a melody of random notes.
 
 Songs are saved in `backend/generated_melodies/songs`. When they take more than 500 MB, the oldest are deleted.
 

@@ -2,7 +2,7 @@ from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field, replace
 
 from app.notes import SEMITONES, note_name
-from app.theory import degree_to_semitones, scale_mode
+from app.theory import chord_name, degree_to_semitones, scale_mode
 
 BEATS_PER_BAR = 4
 
@@ -40,6 +40,7 @@ class Section:
     tracks: dict[str, list[Note]]
     lead_bars: list[str] = field(default_factory=list) # name of each bar of the lead, to change it
     beats_per_bar: float = BEATS_PER_BAR
+    swing: float = 0 # from 0, where the halves of a beat are equal, to 1, where the first one is twice as long
 
     @property
     def beats(self) -> float:
@@ -56,11 +57,29 @@ class Section:
         Yields:
             tuple: Start, pitch and length of each note, without the rests.
         """
+        for start, pitch, beats in self.played(track):
+            yield round(start * samples_per_beat), pitch, round(beats * samples_per_beat)
+
+    def played(self, track: str) -> Iterator[tuple[float, str, float]]:
+        """
+        List the start, pitch and length of the notes of a track in beats, with its swing.
+        """
         beat = 0
         for note in self.tracks.get(track, []):
-            if note.pitch is not None:
-                yield round(beat * samples_per_beat), note.pitch, round(note.beats * samples_per_beat)
+            if note.pitch is not None and self.swing:
+                start = self._swung(beat)
+                yield start, note.pitch, self._swung(beat + note.beats) - start
+            elif note.pitch is not None:
+                yield beat, note.pitch, note.beats
             beat += note.beats
+
+    def _swung(self, beat: float) -> float:
+        """
+        Move a time in beats, so that the second half of each beat comes later.
+        """
+        whole, part = divmod(beat, 1)
+        half = 0.5 + self.swing / 6
+        return whole + (part * 2 * half if part < 0.5 else half + (part - 0.5) * 2 * (1 - half))
 
 @dataclass
 class Song:
@@ -74,6 +93,7 @@ class Song:
     seed: int
     sections: list[Section]
     melody: str | None = None # style that the melody comes from, if it is another one
+    levels: dict[str, float] = field(default_factory=dict) # volume of the instruments that changed, from PARTS
 
     @property
     def is_loop(self) -> bool:
@@ -89,6 +109,19 @@ class Song:
         """
         lowest = LEAD_START + (SEMITONES.index(self.key) - LEAD_START) % 12
         return [note_name(lowest + degree_to_semitones(scale_mode(self.scale), degree)) for degree in range(TOP_DEGREE + 1)]
+
+    @property
+    def scale_chords(self) -> list[str]:
+        """
+        The chord on each note of the scale.
+        """
+        return [chord_name(self.key, scale_mode(self.scale), degree) for degree in range(1, 8)]
+
+    def level(self, track: str) -> float:
+        """
+        Get how loud a track is, where 1 is its usual volume.
+        """
+        return next((self.levels.get(name, 1) for name, tracks in PARTS.items() if track in tracks), 1)
 
     @property
     def seconds(self) -> float:
@@ -129,6 +162,7 @@ class Song:
                 tracks={name: [Note(**note) for note in notes] for name, notes in section["tracks"].items()},
                 lead_bars=section.get("lead_bars", []), # older songs do not have it
                 beats_per_bar=section.get("beats_per_bar", BEATS_PER_BAR),
+                swing=section.get("swing", 0),
             )
             for section in data["sections"]
         ]

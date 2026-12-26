@@ -107,6 +107,7 @@ def create_song(params: SongRequest):
         melody=song.melody,
         seed=song.seed,
         lead_scale=song.lead_scale,
+        scale_chords=song.scale_chords,
     )
 
 @app.post("/convert", response_model=ConvertedSong)

@@ -43,15 +43,16 @@ def render_arcade(song: Song) -> Iterator[np.ndarray]:
     samples_per_beat = SAMPLE_RATE * 60 / song.tempo
     echo_delay = round(ECHO_BEATS * samples_per_beat)
     note, chord = cache(play_note), cache(_chord) # songs repeat many notes, so each one is made only once
-    others = {track: volume for track, volume in VOLUMES.items() if track != "lead"}
+    others = {track: volume * song.level(track) for track, volume in VOLUMES.items() if track != "lead"}
+    lead_volume, chord_volume = VOLUMES["lead"] * song.level("lead"), CHORD_VOLUME * song.level(CHORD[0])
 
     # The echo of a section ends in the next one, and that of a loop goes back to its start.
     lead = np.zeros(echo_delay)
     if song.is_loop:
-        lead = _lead(song.sections[-1], samples_per_beat, note)
+        lead = _lead(song.sections[-1], samples_per_beat, note, lead_volume)
 
     for section in song.sections:
-        previous, lead = lead, _lead(section, samples_per_beat, note)
+        previous, lead = lead, _lead(section, samples_per_beat, note, lead_volume)
         mix = lead + mix_tracks(section, others, samples_per_beat, note)
         mix += ECHO_VOLUME * np.concatenate([previous[-echo_delay:], lead[:-echo_delay]])
 
@@ -59,10 +60,10 @@ def render_arcade(song: Song) -> Iterator[np.ndarray]:
         for notes in zip(*voices):
             start, _, samples = notes[0]
             wave = chord(tuple(pitch for _, pitch, _ in notes), samples, round(CHORD_BEATS * samples_per_beat))
-            mix[start:start + samples] += CHORD_VOLUME * wave[:len(mix) - start]
+            mix[start:start + samples] += chord_volume * wave[:len(mix) - start]
         yield np.tanh(mix)[:, np.newaxis] # rounds off loud peaks, so they never distort harshly
 
-def _lead(section: Section, samples_per_beat: float, note: Callable) -> np.ndarray:
+def _lead(section: Section, samples_per_beat: float, note: Callable, volume: float) -> np.ndarray:
     """
     Play the lead of a section, sliding into each long note from the note right before it.
     """
@@ -72,7 +73,7 @@ def _lead(section: Section, samples_per_beat: float, note: Callable) -> np.ndarr
         follows = start - last_end <= 1 # rounding can leave a sample between them
         slides = follows and samples >= SLIDE_BEATS * samples_per_beat - 1
         wave = note("lead", pitch, samples, last_pitch if slides else None)[:len(mix) - start]
-        mix[start:start + len(wave)] = VOLUMES["lead"] * wave
+        mix[start:start + len(wave)] = volume * wave
         last_pitch, last_end = pitch, start + samples
     return mix
 

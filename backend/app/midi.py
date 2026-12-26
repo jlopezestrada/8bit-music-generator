@@ -45,7 +45,7 @@ def song_to_midi(song: Song) -> MidiFile:
     file = MidiFile(ticks_per_beat=TICKS_PER_BEAT)
     file.tracks.append(_song_track(song))
     for name, part in song.parts().items():
-        file.tracks.append(_part_track(name, part))
+        file.tracks.append(_part_track(name, part, song.levels.get(name, 1)))
     return file
 
 def _song_track(song: Song) -> MidiTrack:
@@ -77,18 +77,19 @@ def time_signature(beats: float) -> MetaMessage:
         beats, denominator = beats * 2, denominator * 2
     return MetaMessage("time_signature", numerator=round(beats), denominator=denominator)
 
-def _part_track(name: str, part: Song) -> MidiTrack:
+def _part_track(name: str, part: Song, level: float) -> MidiTrack:
     """
-    Write the notes of one instrument.
+    Write the notes of one instrument, with its volume.
     """
     voice = VOICES[name]
+    velocity = min(127, max(1, round(voice.velocity * level)))
     events = [(0, Message("program_change", channel=voice.channel, program=voice.program))]
     start = 0
     for section in part.sections:
         for track in section.tracks:
             for offset, pitch, ticks in section.timeline(track, TICKS_PER_BEAT):
                 note = {"channel": voice.channel, "note": note_index(pitch) + C0}
-                events.append((start + offset, Message("note_on", velocity=voice.velocity, **note)))
+                events.append((start + offset, Message("note_on", velocity=velocity, **note)))
                 events.append((start + offset + ticks, Message("note_off", **note)))
         start += round(section.beats * TICKS_PER_BEAT)
 

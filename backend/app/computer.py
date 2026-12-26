@@ -55,11 +55,13 @@ def render_computer(song: Song) -> Iterator[np.ndarray]:
         np.ndarray: Mono samples from -1 to 1, with shape (samples, 1).
     """
     samples_per_beat = SAMPLE_RATE * 60 / song.tempo
+    volumes = {track: volume * song.level(track) for track, volume in VOLUMES.items()}
+    chord_volume = CHORD_VOLUME * song.level(CHORD[0])
     note, chord = cache(_play_note), cache(_chord) # songs repeat many notes, so each one is made only once
     for section in song.sections:
-        mix = mix_tracks(section, VOLUMES, samples_per_beat, note)
+        mix = mix_tracks(section, volumes, samples_per_beat, note)
         for start, pitches, samples in _chords(section, samples_per_beat):
-            mix[start:start + samples] += CHORD_VOLUME * chord(pitches, samples)[:len(mix) - start]
+            mix[start:start + samples] += chord_volume * chord(pitches, samples)[:len(mix) - start]
         yield np.tanh(mix)[:, np.newaxis] # rounds off loud peaks, so they never distort harshly
 
 def _chords(section: Section, samples_per_beat: float) -> Iterator[tuple[int, tuple, int]]:
