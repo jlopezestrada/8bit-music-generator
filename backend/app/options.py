@@ -21,7 +21,10 @@ def list_options() -> dict:
             famous melodies, and the roles and semitones that the voices of a MIDI file can have.
     """
     return {
-        "styles": {name: {"description": style.description, "tempo": style.tempo} for name, style in STYLES.items()},
+        "styles": {
+            name: {"description": style.description, "tempo": style.tempo, "beats_per_bar": style.beats_per_bar}
+            for name, style in STYLES.items()
+        },
         "sounds": {name: {"description": sound.description, "tracks": sound.tracks} for name, sound in SOUNDS.items()},
         "instruments": list(PARTS),
         "keys": SEMITONES,
