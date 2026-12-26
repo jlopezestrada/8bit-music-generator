@@ -50,7 +50,7 @@ export function semitones(pitch) {
 
 // Titles of jingles and sound effects, for the kinds that need more than their name.
 const CLIP_TITLES = {
-  levelup: "Level up", item: "Item found", rest: "Good night", gameover: "Game over", powerup: "Power-up", click: "Menu click",
+  levelup: "Level up", item: "Item found", rest: "Good night", gameover: "Game over", powerup: "Power-up", click: "Menu click", swing: "Sword", step: "Steps", talk: "Voice",
 };
 
 export function clipTitle(kind) {
