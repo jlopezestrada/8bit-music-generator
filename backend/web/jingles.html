@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jingles – 8-bit music generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23c9372c' d='M3 0h4v2H4v4H3z'/><path fill='%2322242b' d='M1 5h3v3H1z'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>8-bit music generator</h1>
+    <nav>
+      <a href="index.html">Songs</a>
+      <a href="jingles.html" aria-current="page">Jingles</a>
+      <a href="effects.html">Sound effects</a>
+      <a id="link"></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="screen" aria-label="Player">
+      <div class="title">
+        <h2 id="clip-title">No jingle yet</h2>
+        <p id="clip-details">Press one below. Each press makes a new one.</p>
+      </div>
+      <div id="player" hidden>
+        <canvas id="wave" class="wave" role="img" aria-label="Loudness over time"></canvas>
+        <div class="transport">
+          <button id="play" type="button" class="play">Play</button>
+          <span class="actions"><button id="share" type="button" class="action">Copy link</button></span>
+        </div>
+        <h3>Download</h3>
+        <div id="downloads" class="downloads">
+          <button type="button" class="action" value="wav"><b>WAV</b><small>Full quality</small></button>
+          <button type="button" class="action" value="ogg"><b>OGG</b><small>Small, for games</small></button>
+          <button type="button" class="action" value="mp3"><b>MP3</b><small>Small, plays anywhere</small></button>
+          <button type="button" class="action" value="mid"><b>MIDI</b><small>The notes, to edit</small></button>
+          <button type="button" class="action" value="zip"><b>Whole set</b><small>One WAV of each kind</small></button>
+        </div>
+      </div>
+    </section>
+
+    <form id="form">
+      <fieldset>
+        <legend>Make a jingle</legend>
+        <div id="kinds" class="choices sounds pads"></div>
+      </fieldset>
+      <p id="status" role="status"></p>
+
+      <fieldset>
+        <legend>Change it</legend>
+        <label class="slider"><span>Sound</span> <select id="sound"></select></label>
+        <label class="slider"><span>Length: <output id="length-text"></output></span> <input id="length" type="range" step="0.1" value="1"></label>
+        <label class="slider"><span>Key, to match a song</span> <select id="key"><option value="">Any</option></select></label>
+      </fieldset>
+    </form>
+
+    <section id="recent" class="recent" hidden>
+      <h2>Jingles from this visit</h2>
+      <ul id="recent-list"></ul>
+    </section>
+  </main>
+
+  <script src="jingles.js" type="module"></script>
+</body>
+</html>

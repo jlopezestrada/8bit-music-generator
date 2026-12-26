@@ -40,7 +40,9 @@ The buttons under **Instruments** switch each instrument on and off, for example
 
 The address of the page always brings back the song on screen, with the same instruments and your changes to the melody.
 
-**Sound effects** has its own page, with jumps, coins, power-ups, lasers, explosions, hits, menu clicks and errors. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
+**Jingles** are tunes of a few seconds for the moments of a game: a battle won, a level up, an item found, a secret, the start, a night at the inn, a life lost and a game over. They have their own page, where each press makes a new one, in any of the sounds. Choose the key of your song so that they fit together.
+
+**Sound effects** has its own page too, with jumps, coins, power-ups, lasers, explosions, hits, menu clicks and errors. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
 
 ## Use the command line
 
@@ -94,6 +96,16 @@ python effects.py laser --pitch -4 --length 1.5 --format ogg
 
 The kinds are `jump`, `coin`, `powerup`, `laser`, `explosion`, `hit`, `click` and `error`. The same seed and options always give the same effect.
 
+`jingles.py` makes jingles, and saves them in `backend/generated_melodies/jingles`:
+
+```bash
+python jingles.py                                        # one of each kind
+python jingles.py item --sound console --seed 5 --key E  # to use with a song in E
+python jingles.py fanfare gameover --length 1.5 --format ogg
+```
+
+The kinds are `fanfare`, `levelup`, `item`, `secret`, `start`, `rest`, `fail` and `gameover`.
+
 ## Use the API
 
 The web player and the API run together, as shown above. Create a song with the options in the table, then download it from the URLs in the response:
@@ -119,11 +131,12 @@ Songs are saved in `backend/generated_melodies/songs`. When they take more than 
 
 `POST /versions.zip` takes the same options and returns a ZIP with an OGG file of the song in every style.
 
-Sound effects need only one request. They take the same options as `effects.py`, and end in `.wav`, `.ogg` or `.mp3`:
+Sound effects and jingles need only one request. They take the same options as `effects.py` and `jingles.py`, and end in `.wav`, `.ogg` or `.mp3`, or in `.mid` for the notes of a jingle:
 
 ```bash
 curl -o coin.wav "http://127.0.0.1:8000/effects/coin.wav?seed=5&key=E"
 curl -o effects.zip "http://127.0.0.1:8000/effects.zip?seed=5" # one of each kind
+curl -o item.ogg "http://127.0.0.1:8000/jingles/item.ogg?seed=5&key=E&sound=console"
 ```
 
 The interactive documentation is at http://127.0.0.1:8000/docs.
@@ -136,7 +149,7 @@ The interactive documentation is at http://127.0.0.1:8000/docs.
 4. `app/effects.py` makes the sound effects, with the channels of the console sound.
 5. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`.
 
-To add a style, add an entry to `STYLES` in `app/styles.py`, and it also appears in the web player. To change the modern instruments, edit `INSTRUMENTS` in `app/modern.py`. To add a sound effect, add an entry to `EFFECTS` in `app/effects.py`.
+To add a style, add an entry to `STYLES` in `app/styles.py`, and it also appears in the web player. To change the modern instruments, edit `INSTRUMENTS` in `app/modern.py`. To add a sound effect, add an entry to `EFFECTS` in `app/effects.py`, or to `JINGLES` in `app/jingles.py` for a jingle.
 
 ## Publish the demo
 

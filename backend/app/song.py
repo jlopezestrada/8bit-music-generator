@@ -78,7 +78,7 @@ class Song:
         """
         Whether the song is made to start again as soon as it ends.
         """
-        return self.sections[-1].name != "ending"
+        return self.sections[-1].name not in ("ending", "jingle")
 
     @property
     def lead_scale(self) -> list[str]:

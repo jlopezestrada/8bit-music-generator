@@ -86,10 +86,15 @@ class SongResponse(BaseModel):
     midi_url: str
     tracks_url: str
 
-class EffectRequest(BaseModel):
+class ClipRequest(BaseModel):
     seed: int = Field(default=0, ge=0, le=MAX_SEED, description="Each number gives another variation")
     key: Literal[*SEMITONES] | None = Field(
         default=None, description="Key that the notes fit in, such as the key of a song. Set by the seed by default"
     )
-    pitch: int = Field(default=0, ge=MIN_PITCH, le=MAX_PITCH, description="Semitones up, or down if negative")
     length: float = Field(default=1, ge=MIN_LENGTH, le=MAX_LENGTH, description="Times the usual length")
+
+class JingleRequest(ClipRequest):
+    sound: Literal[*SOUNDS] = Field(default="8bit", description="The same jingle can be made in every sound")
+
+class EffectRequest(ClipRequest):
+    pitch: int = Field(default=0, ge=MIN_PITCH, le=MAX_PITCH, description="Semitones up, or down if negative")

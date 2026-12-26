@@ -318,6 +318,7 @@ function showSong(params, song) {
   // The list has each song once, with the instruments and melody that it had the last time.
   addRecent(linkTo({ ...current.params, mute: "", edits: "" }), linkTo(current.params),
     [name, `${soundTitle(song.sound)} sound`, clock(song.seconds), ...details].join(", "));
+  $("jingles-link").href = "jingles.html#" + new URLSearchParams({ sound: song.sound, key: song.key });
   $("effects-link").href = "effects.html#" + new URLSearchParams({ key: song.key });
 }
 

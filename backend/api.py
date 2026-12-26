@@ -1,11 +1,12 @@
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from api_models import EffectRequest, MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
+from api_models import EffectRequest, JingleRequest, MelodyRequest, MelodyResponse, SectionSummary, SongRequest, SongResponse
 from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
-from app.export import WRITERS, mute, save_song, write_versions
+from app.export import WRITERS, mute, save_song, write_songs
 from app.generator import generate_melody
+from app.jingles import JINGLES, make_jingle
 from app.options import list_options
 from app.song import Song
 from app.storage import delete_old_songs, score_path, song_path
@@ -60,12 +61,10 @@ def generate_song(params: MelodyRequest):
 @app.get("/options")
 def get_options():
     """
-    List the options of POST /songs and GET /effects, so that a web page can show them.
+    List the options of songs, jingles and sound effects, so that a web page can show them.
 
     Returns:
-        dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo and
-            seconds, the bars of each section, and the kinds of sound effect with their lowest
-            and highest pitch and length.
+        dict: The names, descriptions and limits, as list_options explains.
     """
     return list_options()
 
@@ -180,7 +179,7 @@ def download_versions(params: SongRequest):
     except ValueError as error:
         raise HTTPException(status_code=422, detail=[{"loc": ["body"], "msg": str(error)}])
     file = TemporaryFile()
-    write_versions(songs, file, params.sound)
+    write_songs(songs, file, params.sound)
     return _stream(file, "application/zip")
 
 @app.get("/effects.zip", response_class=Response)
@@ -214,6 +213,41 @@ def download_effect(kind: Literal[*EFFECTS], extension: Literal[*AUDIO_TYPES], p
     file = BytesIO()
     write_effect(make_effect(kind, **params.model_dump()), file, f".{extension}")
     return Response(file.getvalue(), media_type=AUDIO_TYPES[extension])
+
+@app.get("/jingles.zip", response_class=StreamingResponse)
+def download_jingles(params: Annotated[JingleRequest, Query()]):
+    """
+    Download a ZIP with a WAV file of every kind of jingle.
+
+    Args:
+        params (JingleRequest): Options of the jingles.
+
+    Returns:
+        StreamingResponse: The ZIP file.
+    """
+    options = params.model_dump(exclude={"sound"})
+    file = TemporaryFile()
+    write_songs({kind: make_jingle(kind, **options) for kind in JINGLES}, file, params.sound, ".wav")
+    return _stream(file, "application/zip")
+
+@app.get("/jingles/{kind}.{extension}", response_class=StreamingResponse)
+def download_jingle(
+    kind: Literal[*JINGLES], extension: Literal[*AUDIO_TYPES, "mid"], params: Annotated[JingleRequest, Query()]
+):
+    """
+    Download a jingle, a tune of a few seconds. The same options always give the same one.
+
+    Args:
+        kind (str): Name of the jingle.
+        extension (str): Format of the file.
+        params (JingleRequest): Options of the jingle.
+
+    Returns:
+        StreamingResponse: The file.
+    """
+    file = TemporaryFile()
+    WRITERS[f".{extension}"](make_jingle(kind, **params.model_dump(exclude={"sound"})), file, params.sound)
+    return _stream(file, (AUDIO_TYPES | EXPORTS)[extension])
 
 def _stream(file: BinaryIO, media_type: str) -> StreamingResponse:
     """

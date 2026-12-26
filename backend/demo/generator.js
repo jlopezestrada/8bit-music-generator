@@ -1,4 +1,4 @@
-// Makes songs and sound effects inside the browser, in place of web/generator.js, which asks the API.
+// Makes songs, jingles and sound effects inside the browser, in place of web/generator.js, which asks the API.
 
 export const headerLink = { text: "Source code", href: "https://github.com/jlopezestrada/8bit-music-generator" };
 export const slowText = "Still working. The first time takes longer, and so do long pieces…";
@@ -33,6 +33,14 @@ export function makeFile(song, extension) {
 
 export function makeVersions(params) {
   return call("makeVersions", params);
+}
+
+export function makeJingle(kind, options, extension) {
+  return call("makeJingle", kind, options, extension);
+}
+
+export function makeJingles(options) {
+  return call("makeJingles", options);
 }
 
 export function makeEffect(kind, options, extension) {

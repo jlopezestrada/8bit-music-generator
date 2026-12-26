@@ -12,6 +12,7 @@
     <h1>8-bit music generator</h1>
     <nav>
       <a href="index.html">Songs</a>
+      <a href="jingles.html">Jingles</a>
       <a href="effects.html" aria-current="page">Sound effects</a>
       <a id="link"></a>
     </nav>
@@ -20,17 +21,17 @@
   <main>
     <section class="screen" aria-label="Player">
       <div class="title">
-        <h2 id="effect-title">No effect yet</h2>
-        <p id="effect-details">Press one below. Each press makes a new one.</p>
+        <h2 id="clip-title">No effect yet</h2>
+        <p id="clip-details">Press one below. Each press makes a new one.</p>
       </div>
       <div id="player" hidden>
-        <canvas id="wave" class="wave" role="img" aria-label="Loudness of the effect over time"></canvas>
+        <canvas id="wave" class="wave" role="img" aria-label="Loudness over time"></canvas>
         <div class="transport">
           <button id="play" type="button" class="play">Play</button>
           <span class="actions"><button id="share" type="button" class="action">Copy link</button></span>
         </div>
         <h3>Download</h3>
-        <div id="downloads" class="downloads effect-downloads">
+        <div id="downloads" class="downloads clip-downloads">
           <button type="button" class="action" value="wav"><b>WAV</b><small>Full quality</small></button>
           <button type="button" class="action" value="ogg"><b>OGG</b><small>Small, for games</small></button>
           <button type="button" class="action" value="mp3"><b>MP3</b><small>Small, plays anywhere</small></button>
