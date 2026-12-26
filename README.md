@@ -1,5 +1,5 @@
 # 8bit-music-generator
-Python-based 8-bit music generator. It composes quick tunes, and longer pieces for games or ambient music, and makes sound effects.
+Python-based 8-bit music generator. It composes quick tunes, and longer pieces for games or ambient music, makes sound effects, and plays your MIDI files with the sounds of old consoles.
 
 ## Try the demo
 
@@ -43,6 +43,8 @@ The address of the page always brings back the song on screen, with the same ins
 **Soundtrack** makes all the music of a game at once: ten songs for the title screen, the town, the open field, the shop, the dungeon, the battle, the boss, a goodbye, the victory and the credits. A main theme returns in several of them with another character, and all of them share a key. Listen to each one, ask for **Another melody** where you want it, or press **Edit** to open it in the player. **Get everything** downloads a ZIP with the songs, jingles and sound effects, and a list that says which songs are loops.
 
 **Jingles** are tunes of a few seconds for the moments of a game: a battle won, a level up, an item found, a secret, the start, a night at the inn, a life lost and a game over. They have their own page, where each press makes a new one, in any of the sounds. Choose the key of your song so that they fit together.
+
+**MIDI files** plays any song that you have as MIDI, with any of the sounds. Choose a file, or drop it on the page. Each part of the file becomes the lead, the harmony, the bass, the chords or the drums, and you can change which, along with the pitch and the tempo. It can also repeat without a gap, for a game. There are seven famous melodies to try it, from *Für Elise* to the *Turkish March*. A file can have up to 1 MB and 10 minutes.
 
 **Sound effects** has its own page too, with jumps, coins, power-ups, lasers, explosions, hits, menu clicks and errors. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
 
@@ -118,6 +120,16 @@ python soundtrack.py --sound console --seed 7
 python soundtrack.py --style battle --key E --format mp3 # the main theme has the melody of a battle song
 ```
 
+`convert.py` plays a MIDI file with the sounds of the generator, and saves it in `backend/generated_melodies`:
+
+```bash
+python convert.py song.mid --sound console
+python convert.py song.mid --sound 16bit --transpose 2 --loop --output song.ogg
+python convert.py song.mid --roles lead none bass drums # what each part of the file plays, in order
+```
+
+It chooses what each part plays and prints it. The roles are `lead`, `harmony`, `bass`, `pads`, `drums`, `all` (for a piano: the melody, chords and bass together) and `none`.
+
 ## Use the API
 
 The web player and the API run together, as shown above. Create a song with the options in the table, then download it from the URLs in the response:
@@ -153,13 +165,20 @@ curl -o effects.zip "http://127.0.0.1:8000/effects.zip?seed=5" # one of each kin
 curl -o item.ogg "http://127.0.0.1:8000/jingles/item.ogg?seed=5&key=E&sound=console"
 ```
 
+Send a MIDI file to `POST /convert` to turn it into a song, with the options of `convert.py` in the address. The response has the same URLs as `POST /songs`:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/convert?sound=console&loop=true" \
+  -H "Content-Type: audio/midi" --data-binary @song.mid
+```
+
 The interactive documentation is at http://127.0.0.1:8000/docs.
 
 ## How it works
 
 1. `app/composer.py` writes the song: a key, chords, a theme that returns, and contrasting parts. `app/styles.py` sets the character of each style and `app/theory.py` holds the scales and chords.
 2. A module for each sound plays it, such as `app/console.py` or `app/modern.py`. They are listed in `SOUNDS`, in `app/export.py`. `app/studio.py` adds the echo and the reverb of the sounds that have them.
-3. `app/export.py` saves it as WAV, OGG, MP3 or separate tracks. `app/midi.py` writes the MIDI file.
+3. `app/export.py` saves it as WAV, OGG, MP3 or separate tracks. `app/midi.py` writes the MIDI file, and `app/midi_reader.py` turns any MIDI file into a song.
 4. `app/effects.py` makes the sound effects, with the channels of the console sound.
 5. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`.
 

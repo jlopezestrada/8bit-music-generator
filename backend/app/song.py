@@ -31,17 +31,19 @@ class Section:
     """
     A part of a song, such as its intro or its theme.
 
-    Every track lasts exactly as long as the section. There is one chord per bar.
+    Every track lasts exactly as long as the section. There is one chord per bar, which can
+    be empty in a song that was not composed here.
     A sound can leave out tracks: the 8-bit sound has no pads or drums.
     """
     name: str
     chords: list[str]
     tracks: dict[str, list[Note]]
     lead_bars: list[str] = field(default_factory=list) # name of each bar of the lead, to change it
+    beats_per_bar: float = BEATS_PER_BAR
 
     @property
-    def beats(self) -> int:
-        return len(self.chords) * BEATS_PER_BAR
+    def beats(self) -> float:
+        return len(self.chords) * self.beats_per_bar
 
     def timeline(self, track: str, samples_per_beat: float) -> Iterator[tuple[int, str, int]]:
         """
@@ -126,6 +128,7 @@ class Song:
                 chords=section["chords"],
                 tracks={name: [Note(**note) for note in notes] for name, notes in section["tracks"].items()},
                 lead_bars=section.get("lead_bars", []), # older songs do not have it
+                beats_per_bar=section.get("beats_per_bar", BEATS_PER_BAR),
             )
             for section in data["sections"]
         ]

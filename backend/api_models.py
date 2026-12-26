@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.composer import MAX_SECONDS, MAX_SEED, MAX_TEMPO, MIN_SECONDS, MIN_TEMPO
 from app.effects import MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
+from app.midi_reader import MAX_TRANSPOSE, ROLES
 from app.notes import SEMITONES
 from app.song import PARTS
 from app.soundtrack import MAX_VARIATION, TRACKS
@@ -67,18 +68,16 @@ class SectionSummary(BaseModel):
     name: str
     chords: list[str]
 
-class SongResponse(BaseModel):
+class SavedSong(BaseModel):
+    """
+    What every song has, with the addresses of its files.
+    """
     song_id: str
     sound: str
-    mute: list[str]
-    style: str
-    melody: str | None
     key: str
     scale: str
     tempo: int
-    seed: int
     seconds: float
-    lead_scale: list[str]
     sections: list[SectionSummary]
     wav_url: str
     score_url: str
@@ -86,6 +85,33 @@ class SongResponse(BaseModel):
     mp3_url: str
     midi_url: str
     tracks_url: str
+
+class SongResponse(SavedSong):
+    mute: list[str]
+    style: str
+    melody: str | None
+    seed: int
+    lead_scale: list[str]
+
+class ConvertRequest(BaseModel):
+    sound: Literal[*SOUNDS] = "8bit"
+    roles: list[Literal[*ROLES]] | None = Field(
+        default=None, description="What each voice of the file plays, in order. Chosen from its notes by default"
+    )
+    transpose: int = Field(default=0, ge=-MAX_TRANSPOSE, le=MAX_TRANSPOSE, description="Semitones up, or down if negative")
+    tempo: int | None = Field(default=None, ge=MIN_TEMPO, le=MAX_TEMPO, description="That of the file by default")
+    loop: bool = Field(default=False, description="Whether the song repeats without a gap")
+    seconds: int = Field(default=MAX_SECONDS, ge=1, le=MAX_SECONDS, description="Longest song. The rest is left out")
+
+class VoiceSummary(BaseModel):
+    name: str
+    notes: int = Field(description="Number of notes")
+    is_drums: bool
+    role: str
+
+class ConvertedSong(SavedSong):
+    voices: list[VoiceSummary]
+    is_cut: bool = Field(description="Whether the file is longer than the song")
 
 class SoundtrackRequest(BaseModel):
     seed: int | None = Field(default=None, ge=0, le=MAX_SEED, description="Random by default")
