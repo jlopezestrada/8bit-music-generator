@@ -31,7 +31,7 @@ export function title(text) {
 }
 
 export function soundTitle(sound) {
-  return sound === "8bit" ? "8-bit" : title(sound);
+  return title(sound).replace(/bit$/, "-bit");
 }
 
 export function clock(seconds) {

@@ -69,7 +69,7 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 | Option | Default | Allowed |
 | --- | --- | --- |
 | `style` | `adventure` | `adventure`, `battle`, `calm`, `victory`, `ambient`, `mystery`, `boss`, `sad`, `playful`, `journey`, `wonder`, `dance` |
-| `sound` | `8bit` | `8bit`, `console`, `arcade`, `modern` |
+| `sound` | `8bit` | `8bit`, `console`, `handheld`, `computer`, `arcade`, `16bit`, `modern` |
 | `mute` | none | instruments to leave out: `lead`, `harmony`, `bass`, `pads`, `drums` |
 | `key` | random | `C`, `C#`, `D` ... `B` |
 | `scale` | set by the style | `major`, `minor`, `major_pentatonic`, `minor_pentatonic`, `harmonic_minor`, `dorian`, `phrygian`, `lydian`, `mixolydian` |
@@ -81,11 +81,14 @@ The song is saved to `backend/generated_melodies/song.wav`. Add `--output` to ch
 
 The same seed and options always give the same song. Changing only the key, the tempo or the sections keeps the melody.
 
-There are four sounds, and any song can be made in all of them:
+There are seven sounds, and any song can be made in all of them:
 
 - `8bit` plays the lead, harmony and bass as plain square waves, in mono.
 - `console` imitates the channels of a NES, with thinner pulse waves, a triangle bass and noise drums, in mono.
+- `handheld` imitates a Game Boy: round pulse waves, a bass with a recorded wave, and metallic hi-hats, in stereo.
+- `computer` imitates the chip of a Commodore 64: a lead that never stops moving, a bass with a filter that closes, and buzzing chords, in mono.
 - `arcade` is the console sound with more channels, like some game cartridges had: the lead slides into long notes and has an echo, and the chords play as fast arpeggios, in mono.
+- `16bit` imitates a Mega Drive: brass, electric piano, a slapped bass, strings and recorded drums, with echo, in stereo.
 - `modern` uses softer instruments and adds pads, drums, echo and reverb, in stereo.
 
 `effects.py` makes sound effects, and saves them in `backend/generated_melodies/effects`:
@@ -155,7 +158,7 @@ The interactive documentation is at http://127.0.0.1:8000/docs.
 ## How it works
 
 1. `app/composer.py` writes the song: a key, chords, a theme that returns, and contrasting parts. `app/styles.py` sets the character of each style and `app/theory.py` holds the scales and chords.
-2. `app/synth.py`, `app/console.py`, `app/arcade.py` or `app/modern.py` plays it, depending on the sound.
+2. A module for each sound plays it, such as `app/console.py` or `app/modern.py`. They are listed in `SOUNDS`, in `app/export.py`. `app/studio.py` adds the echo and the reverb of the sounds that have them.
 3. `app/export.py` saves it as WAV, OGG, MP3 or separate tracks. `app/midi.py` writes the MIDI file.
 4. `app/effects.py` makes the sound effects, with the channels of the console sound.
 5. `web/` holds the web player, which uses the API. It is plain HTML, CSS and JavaScript, with nothing to build. Everything it asks the API is in `web/generator.js`.

@@ -12,10 +12,16 @@ from zipfile import ZipFile
 from app.arcade import TRACKS as ARCADE_TRACKS
 from app.arcade import render_arcade
 from app.audio import AUDIO_WRITERS
+from app.computer import TRACKS as COMPUTER_TRACKS
+from app.computer import render_computer
 from app.console import VOLUMES as CONSOLE_TRACKS
 from app.console import render_console
+from app.handheld import VOLUMES as HANDHELD_TRACKS
+from app.handheld import render_handheld
 from app.midi import song_to_midi
-from app.modern import DRUM_VOLUMES, INSTRUMENTS, render_modern
+from app.modern import CHANNELS as MODERN_TRACKS
+from app.modern import render_modern
+from app.sixteen import render_16bit
 from app.song import PARTS, Song
 from app.synth import TRACK_VOLUMES, render_8bit
 
@@ -31,8 +37,11 @@ class Sound:
 SOUNDS = {
     "8bit": Sound("Pure square waves", tuple(TRACK_VOLUMES), render_8bit),
     "console": Sound("Classic console channels with drums", tuple(CONSOLE_TRACKS), render_console),
+    "handheld": Sound("Portable console, in stereo", tuple(HANDHELD_TRACKS), render_handheld),
+    "computer": Sound("Home computer with moving filters", COMPUTER_TRACKS, render_computer),
     "arcade": Sound("Console with echo, slides and fast chords", ARCADE_TRACKS, render_arcade),
-    "modern": Sound("Soft instruments, pads and reverb", (*INSTRUMENTS, *DRUM_VOLUMES), render_modern),
+    "16bit": Sound("Bells, brass and recorded drums", (*MODERN_TRACKS, *PARTS["drums"]), render_16bit),
+    "modern": Sound("Soft instruments, pads and reverb", (*MODERN_TRACKS, *PARTS["drums"]), render_modern),
 }
 
 def mute(song: Song, instruments: Collection[str], sound: str) -> Song:

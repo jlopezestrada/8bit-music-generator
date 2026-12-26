@@ -158,14 +158,15 @@ def _noise(samples: int, period: int) -> np.ndarray:
     return bits[steps.astype(int) % len(bits)]
 
 @cache
-def noise_bits() -> np.ndarray:
+def noise_bits(size: int = 15) -> np.ndarray:
     """
     Get the repeating random pattern that the NES makes with a 15-bit shift register.
+    A smaller register repeats sooner, and sounds metallic.
     """
     register = 1
     bits = []
-    for _ in range(2**15 - 1):
+    for _ in range(2**size - 1):
         bits.append(-1 if register & 1 else 1)
         feedback = (register ^ (register >> 1)) & 1
-        register = (register >> 1) | (feedback << 14)
+        register = (register >> 1) | (feedback << (size - 1))
     return np.array(bits)
