@@ -35,6 +35,10 @@ export function makeVersions(params) {
   return call("makeVersions", params);
 }
 
+export function makeSoundtrack(params) {
+  return call("makeSoundtrack", params);
+}
+
 export function makeJingle(kind, options, extension) {
   return call("makeJingle", kind, options, extension);
 }

@@ -30,6 +30,24 @@ export function title(text) {
   return text[0].toUpperCase() + text.slice(1);
 }
 
+export function soundTitle(sound) {
+  return sound === "8bit" ? "8-bit" : title(sound);
+}
+
+export function clock(seconds) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+// Titles of jingles and sound effects, for the kinds that need more than their name.
+const CLIP_TITLES = {
+  levelup: "Level up", item: "Item found", rest: "Good night", gameover: "Game over", powerup: "Power-up", click: "Menu click",
+};
+
+export function clipTitle(kind) {
+  return CLIP_TITLES[kind] ?? title(kind);
+}
+
 export async function copyLink() {
   try {
     await navigator.clipboard.writeText(location.href);

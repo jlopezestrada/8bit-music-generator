@@ -1,6 +1,8 @@
 import { getOptions, makeFile, makeSong, makeVersions, slowText } from "./generator.js";
 import { MelodyEditor, readEdits } from "./melody.js";
-import { $, addRecent, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, title } from "./page.js";
+import {
+  $, addRecent, clock, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, soundTitle, title,
+} from "./page.js";
 import { Player } from "./player.js";
 import { Roll } from "./roll.js";
 import { SectionEditor } from "./sections.js";
@@ -318,6 +320,8 @@ function showSong(params, song) {
   // The list has each song once, with the instruments and melody that it had the last time.
   addRecent(linkTo({ ...current.params, mute: "", edits: "" }), linkTo(current.params),
     [name, `${soundTitle(song.sound)} sound`, clock(song.seconds), ...details].join(", "));
+  $("soundtrack-link").href = "soundtrack.html#" + new URLSearchParams(
+    { seed: song.seed, style: song.melody ?? song.style, sound: song.sound, key: song.key });
   $("jingles-link").href = "jingles.html#" + new URLSearchParams({ sound: song.sound, key: song.key });
   $("effects-link").href = "effects.html#" + new URLSearchParams({ key: song.key });
 }
@@ -465,13 +469,4 @@ function select(name, value) {
 
 function words(name) {
   return name.replaceAll("_", " ");
-}
-
-function soundTitle(name) {
-  return name === "8bit" ? "8-bit" : title(name);
-}
-
-function clock(seconds) {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }

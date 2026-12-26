@@ -4,6 +4,7 @@ from app.export import SOUNDS
 from app.jingles import JINGLES
 from app.notes import SEMITONES
 from app.song import PARTS
+from app.soundtrack import TRACKS
 from app.styles import STYLES
 from app.theory import SCALES
 
@@ -13,8 +14,8 @@ def list_options() -> dict:
 
     Returns:
         dict: The styles, sounds, instruments, keys and scales, the lowest and highest tempo and
-            seconds, the bars of each section, the kinds of jingle and of sound effect, and the
-            lowest and highest pitch and length that those can have.
+            seconds, the bars of each section, the tracks of a soundtrack, the kinds of jingle and
+            of sound effect, and the lowest and highest pitch and length that those can have.
     """
     return {
         "styles": {name: {"description": style.description, "tempo": style.tempo} for name, style in STYLES.items()},
@@ -25,6 +26,10 @@ def list_options() -> dict:
         "tempo": [MIN_TEMPO, MAX_TEMPO],
         "seconds": [MIN_SECONDS, MAX_SECONDS],
         "sections": SECTION_BARS,
+        "soundtrack": {
+            name: {"title": track.title, "description": track.description, "has_theme": track.has_theme}
+            for name, track in TRACKS.items()
+        },
         "jingles": {name: {"description": jingle.description} for name, jingle in JINGLES.items()},
         "effects": {name: {"description": effect.description} for name, effect in EFFECTS.items()},
         "pitch": [MIN_PITCH, MAX_PITCH],

@@ -1,7 +1,7 @@
 // A page that makes short sounds of several kinds, such as the jingles or the sound effects.
 
 import { getOptions, slowText } from "./generator.js";
-import { $, addRecent, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, title } from "./page.js";
+import { $, addRecent, clipTitle, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, soundTitle } from "./page.js";
 import { Player } from "./player.js";
 
 const WAV_HEADER = 44; // bytes
@@ -16,7 +16,6 @@ let latestRequest = 0;
 
 // Starts the page. Its description has:
 // - group: the name of the kinds in the options, also used for the names of files
-// - names: titles of the kinds that are not just their name
 // - make(kind, options, extension) and makeAll(options), which make the files
 export async function startClips(description) {
   page = description;
@@ -32,7 +31,7 @@ export async function startClips(description) {
   $("kinds").append(...Object.entries(options[page.group]).map(([kind, { description }]) => {
     const button = Object.assign(document.createElement("button"), { type: "button", value: kind });
     button.append(
-      Object.assign(document.createElement("b"), { textContent: nameOf(kind) }),
+      Object.assign(document.createElement("b"), { textContent: clipTitle(kind) }),
       Object.assign(document.createElement("small"), { textContent: description }),
     );
     button.addEventListener("click", () => openClip(kind, randomSeed()));
@@ -54,14 +53,6 @@ export async function startClips(description) {
   window.addEventListener("hashchange", openLink);
   window.addEventListener("resize", draw);
   openLink();
-}
-
-function nameOf(kind) {
-  return page.names[kind] ?? title(kind);
-}
-
-function soundTitle(sound) {
-  return sound === "8bit" ? "8-bit" : title(sound);
 }
 
 function readFields() {
@@ -126,12 +117,12 @@ function showClip() {
     semitones(options.pitch),
     `seed ${options.seed}`,
   ].filter(Boolean).join(", ");
-  $("clip-title").textContent = nameOf(kind);
+  $("clip-title").textContent = clipTitle(kind);
   $("clip-details").textContent = details;
   $("player").hidden = false;
   for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.value === kind);
   draw();
-  addRecent(location.hash, location.hash, `${nameOf(kind)}, ${details}`);
+  addRecent(location.hash, location.hash, `${clipTitle(kind)}, ${details}`);
 }
 
 async function play() {

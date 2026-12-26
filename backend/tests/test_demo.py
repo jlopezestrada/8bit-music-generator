@@ -10,6 +10,7 @@ from app.composer import compose_song
 from app.effects import EFFECTS, make_effect, write_effect
 from app.export import WRITERS
 from app.jingles import JINGLES, make_jingle
+from app.soundtrack import plan_soundtrack
 from demo.browser import (
     make_effect_file,
     make_effects_file,
@@ -17,6 +18,7 @@ from demo.browser import (
     make_jingle_file,
     make_jingles_file,
     make_song,
+    make_soundtrack,
     make_versions,
     make_zip,
 )
@@ -76,6 +78,12 @@ def test_demo_makes_versions():
 
     archive = ZipFile(BytesIO(make_zip(["a.ogg", "b.ogg"], [memoryview(b"one"), memoryview(b"two")])))
     assert (archive.namelist(), archive.read("b.ogg")) == (["a.ogg", "b.ogg"], b"two")
+
+def test_demo_makes_soundtracks():
+    """
+    Test that the demo chooses the same songs as the command line.
+    """
+    assert json.loads(make_soundtrack('{"seed": 5, "variations": {"town": 1}}')) == plan_soundtrack(5, variations={"town": 1})
 
 def test_demo_makes_jingles():
     """
