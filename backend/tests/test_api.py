@@ -205,7 +205,7 @@ def test_create_song_uses_defaults(client):
 @pytest.mark.parametrize("params", [
     {"style": "polka"},
     {"melody": "polka"},
-    {"sound": "16bit"},
+    {"sound": "piano"},
     {"key": "H"},
     {"scale": "blues"},
     {"tempo": 0},

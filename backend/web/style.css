@@ -273,9 +273,8 @@ summary { cursor: pointer; width: fit-content; }
 @media (max-width: 720px) {
   header, main { padding-inline: 14px; }
   .screen { padding: 16px 14px; }
-  .styles { grid-template-columns: repeat(2, 1fr); }
-  .sounds, .lengths, .fields { grid-template-columns: 1fr; }
-  .pads { grid-template-columns: repeat(2, 1fr); }
+  .styles, .sounds { grid-template-columns: repeat(2, 1fr); }
+  .lengths, .fields { grid-template-columns: 1fr; }
   #roll { height: 200px; }
   .actions { margin-left: 0; }
   .downloads { grid-template-columns: repeat(2, 1fr); }
