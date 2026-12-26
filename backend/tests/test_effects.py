@@ -33,14 +33,19 @@ def test_seed_repeats_the_effect(kind):
 
 def test_effects_move_as_they_say():
     """
-    Test that a jump rises and a laser falls.
+    Test that jumps and charges rise, lasers and ice fall, and a ball bounces less each time.
     """
     for seed in SEEDS:
         (jump,), (laser,) = (make_effect(kind, seed).channels for kind in ("jump", "laser"))
         assert jump.frequencies[-1] > 1.5 * jump.frequencies[0]
         assert laser.frequencies[-1] < 0.5 * laser.frequencies[0]
 
-@pytest.mark.parametrize("kind", ["coin", "powerup", "click", "error"])
+        charge, freeze, bounce = (make_effect(kind, seed).channels[-1] for kind in ("charge", "freeze", "bounce"))
+        assert charge.frequencies[-1] > 1.5 * charge.frequencies[0]
+        assert freeze.frequencies[-1] < freeze.frequencies[0]
+        assert bounce.levels[len(bounce.levels) // 2:].max() < bounce.levels[0]
+
+@pytest.mark.parametrize("kind", ["coin", "powerup", "click", "error", "heal", "freeze"])
 def test_notes_fit_the_key(kind):
     """
     Test that the notes are the root, the fourth or the fifth of the key, in tune.

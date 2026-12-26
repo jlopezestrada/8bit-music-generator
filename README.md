@@ -50,7 +50,7 @@ The address of the page always brings back the song on screen, with the same ins
 
 **MIDI files** plays any song that you have as MIDI, with any of the sounds. Choose a file, or drop it on the page. Each part of the file becomes the lead, the harmony, the bass, the chords or the drums, and you can change which, along with the pitch and the tempo. It can also repeat without a gap, for a game. There are seven famous melodies to try it, from *Für Elise* to the *Turkish March*. A file can have up to 1 MB and 10 minutes.
 
-**Sound effects** has its own page too, with jumps, coins, power-ups, lasers, explosions, hits, menu clicks and errors. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
+**Sound effects** has its own page too, with twenty kinds: jumps, coins, power-ups, lasers, explosions, hits, menu clicks, errors, healing, charges, teleports, ice, fire, swords, bounces, splashes, steps, doors, voices and alarms. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
 
 ## Use the command line
 
@@ -109,7 +109,7 @@ python effects.py coin jump --seed 5 --key E    # another variation, to use with
 python effects.py laser --pitch -4 --length 1.5 --format ogg
 ```
 
-The kinds are `jump`, `coin`, `powerup`, `laser`, `explosion`, `hit`, `click` and `error`. The same seed and options always give the same effect.
+The kinds are `jump`, `coin`, `powerup`, `laser`, `explosion`, `hit`, `click`, `error`, `heal`, `charge`, `teleport`, `freeze`, `fire`, `swing`, `bounce`, `splash`, `step`, `door`, `talk` and `alarm`. The same seed and options always give the same effect.
 
 `jingles.py` makes jingles, and saves them in `backend/generated_melodies/jingles`:
 
