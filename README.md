@@ -54,6 +54,25 @@ The address of the page always brings back the song on screen, with the same ins
 
 **Sound effects** has its own page too, with twenty kinds: jumps, coins, power-ups, lasers, explosions, hits, menu clicks, errors, healing, charges, teleports, ice, fire, swords, bounces, splashes, steps, doors, voices and alarms. Each press makes a new one. You can change its pitch and length, and choose the key of your song so that they fit together. **Whole set** downloads one effect of each kind.
 
+## Play the game
+
+**Chiptail and the Great Quiet** is an 8-bit adventure with music of the generator. A mad last note has frozen the land, and Chip, a squirrel with a tuning fork, sets out to win back its six Voices. Each one is an instrument: bass, drums, harmony, pads, echo and lead. With each Voice, every song of the game gains that instrument.
+
+Start the web player and open http://127.0.0.1:8000/game/. It is plain JavaScript, so it also runs from any web server that serves the folder `backend/web`. The game is being built in chapters.
+
+| | Keyboard | Gamepad |
+| --- | --- | --- |
+| Walk | Arrows or WASD | Stick or cross |
+| Hit, talk, lift | Z or space | A |
+| Use the tool | X | X |
+| Roll | C or shift | B |
+| Change the tool | Q and E | L and R |
+| Menu, map | Enter, M | Start, Select |
+
+On a phone, the buttons are on the screen. Hits in time with the music are stronger.
+
+`backend/game/docs/` explains the design, the art and how to add things. The songs of the game are composed by `python -m game.music`, and the sound effects by `python -m game.sounds`.
+
 ## Use the command line
 
 ```bash
@@ -229,3 +248,5 @@ pip install -r requirements-dev.txt
 pytest
 ruff check .
 ```
+
+The tests of the game are written in JavaScript, and pytest runs them if [Node.js](https://nodejs.org) 22 or newer is installed.
