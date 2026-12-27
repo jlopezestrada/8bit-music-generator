@@ -11,7 +11,7 @@ export function newState({ name = "Chip", difficulty = "normal" } = {}) {
     name,
     difficulty, // "easy", "normal" or "hard"
     ticks: 0, // time played
-    where: { map: "world", spot: "start" }, // where the game goes on: a map, and a spot or x, y in tiles
+    where: { map: "bell_tower", spot: "start" }, // where the game goes on: a map, and a spot or x, y in tiles
     sky: "day", // "day", "dusk" or "night"
     life: 6, // in halves of a heart
     maxLife: 6,

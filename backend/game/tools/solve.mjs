@@ -21,7 +21,9 @@ for (const name of option("--have", map ? "fork" : "").split(",").filter(Boolean
 }
 
 const solver = new Solver({ state: structuredClone(state) });
-solver.start(map ?? "world", option("--spot", "start"));
+// Without a map, it starts where a new game does.
+const first = map ? { map, spot: "start" } : state.where;
+solver.start(first.map, option("--spot", first.spot));
 solver.run();
 let step = 0;
 for (const { step: now, map: place, room, x, y, what, from } of solver.found) {

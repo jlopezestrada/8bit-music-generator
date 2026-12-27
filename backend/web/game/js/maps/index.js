@@ -1,6 +1,7 @@
 // Every map of the game. Importing this file adds them all.
 
 import "./test.js";
+import "./bell_tower.js";
 import "./world/index.js";
 import "./oak.js";
 import "./tide.js";

@@ -115,6 +115,18 @@ Each one lists its properties in a comment above its class.
 - `entity/special.js`: `songstone` (melody), `sprout` (item, tiles), `glint` (item), `beam`, `falling`, `seal`.
 - `world/loot.js`: `pickup` (kind: note1, note5, note20, heart, drum).
 - `entity/shot.js`: `shot`.
+- `entity/machines.js`: machines for dungeons. `beat` is `4` (one beat of every four), `[1, 3]` (one beat on, three off) or `[0, 2, 3]` (these beats of the bar), with `offset`. `signal` makes them work only while it is on.
+  - `gear` (size, dir, solid) is decor, `spin_gear` (size in tiles, dir, speed) turns who stands on it, also over a pit.
+  - `beat_block` (on, bar, colour; `floor: true` for a floor over a pit).
+  - `crusher` (beat, dir, length, damage).
+  - `bellows` and `fan` (dir, length, wide, strength, beat or signal).
+  - `cannon` (dir, beat, sprite, speed, damage).
+  - `beam_source` (dir), `mirror` (face: "se", "sw", "nw", "ne"; push, fixed) and `beam_target` (id, stay): signal `beam:<id>`.
+  - `echo_statue` (id, notes: "up left a") and `tone_stone` (tone: "a", "up", "down", "left", "right"): signal `song:<id>`.
+  - `spinner` (length, count, speed, start, sprite: "ball" or "blade").
+  - `ghost_wall` (tile, clue): put it on a tile of floor in a wall.
+  - `crumble` (time, back, theme): a floor that falls, over a pit.
+  - `bounce_shroom` (dir, tiles).
 
 To make a new one, extend `Entity` (still) or `Actor` (moves, can be hurt), and `register` it. The parts to write are `tick()`, `draw(screen)`, `onHit(hit)` (return whether it was hit; `hit.kind` is `fork`, `spin`, `cymbal`, `blast`, `fire`, `sun`, `ice`, `hook`, `throw`, `shot`), `onTouch(player)`, `interact(player)`, `onPush(dir, player)`, and the fields `solid`, `wall`, `layer`, `light`, `weight` (plates feel it), `hookable` (`"pull"` or `"take"`).
 

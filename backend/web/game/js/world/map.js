@@ -23,8 +23,33 @@ export function hasMap(id) {
 export function loadMap(id) {
   const definition = maps.get(id);
   if (!definition) throw new Error(`There is no map called ${id}`);
-  definition.compiled ??= definition.compile();
+  definition.compiled ??= withExtras(definition.compile());
   return definition.compiled.copy();
+}
+
+const extras = new Map(); // by map: lists of objects that others add to it
+
+/**
+ * Put more objects into a map that another file makes, such as people and triggers of the story.
+ * Each one is like those of the map itself, and its place is one of:
+ *   x, y: tiles of the map
+ *   room, x, y: tiles of a room
+ *   at, dx, dy: the name of a spot, and tiles from there
+ */
+export function addObjects(mapId, list) {
+  if (!extras.has(mapId)) extras.set(mapId, []);
+  extras.get(mapId).push(...list);
+  const definition = maps.get(mapId);
+  if (definition) definition.compiled = null;
+}
+
+function withExtras(map) {
+  for (const { at, dx = 0, dy = 0, ...object } of extras.get(map.id) ?? []) {
+    const from = at ? map.spots[at] : object.room ? map.rooms.find(({ id }) => id === object.room) : { x: 0, y: 0 };
+    if (!from) throw new Error(`Map ${map.id}: there is no ${at ? `spot called ${at}` : `room called ${object.room}`} for a ${object.type}`);
+    map.objects.push({ ...object, x: from.x + (at ? dx : object.x), y: from.y + (at ? dy : object.y) });
+  }
+  return map;
 }
 
 /** The options of a map, such as its name, without loading its tiles. */

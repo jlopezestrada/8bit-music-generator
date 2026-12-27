@@ -1,5 +1,6 @@
 // Every conversation and quest. Importing this file adds them all.
 
+import "./main.js";
 import "./meadow.js";
 import "./wood.js";
 import "./coast.js";
