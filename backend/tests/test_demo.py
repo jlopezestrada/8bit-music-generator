@@ -11,10 +11,13 @@ from app.composer import compose_song
 from app.effects import EFFECTS, make_effect, write_effect
 from app.export import WRITERS
 from app.jingles import JINGLES, make_jingle
+from app.listener import arrange, hear
 from app.midi_reader import read_midi
 from app.soundtrack import plan_soundtrack
 from demo.browser import (
+    arrange_melody,
     convert_midi,
+    hear_melody,
     make_classic,
     make_effect_file,
     make_effects_file,
@@ -66,6 +69,17 @@ def test_demo_converts_midi_files():
     assert bytes(make_file(song["song_id"], "mid")) == file.getvalue()
     assert (song["key"], song["sound"], song["is_cut"]) == ("C", "arcade", False)
     assert [voice["role"] for voice in song["voices"]] == ["lead", "bass"]
+
+def test_demo_listens_to_melodies():
+    """
+    Test that the demo finds the same notes and options in a recording as the API.
+    """
+    song = json.loads(make_song('{"style": "calm", "seed": 3, "mute": ["harmony", "bass"]}'))
+    recording = bytes(make_file(song["song_id"], "wav"))
+    notes = json.loads(hear_melody(recording))
+    assert len(notes) == len(hear(recording))
+    options = json.loads(arrange_melody(json.dumps({"notes": notes, "tempo": song["tempo"], "bars": 8})))
+    assert options == json.loads(json.dumps(arrange(hear(recording), song["tempo"], bars=8)))
 
 def test_demo_mutes_instruments():
     """

@@ -28,6 +28,16 @@ export async function makeVersions(params) {
   return (await post("/versions.zip", params)).blob();
 }
 
+// Finds the notes in a WAV file with a melody, and returns their start and end in seconds and their pitch as in MIDI.
+export async function hearMelody(file) {
+  return (await send("/listen", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: file })).json();
+}
+
+// Takes the notes and the tempo of a melody, and returns the options that makeSong takes for a song with it.
+export async function arrangeMelody(params) {
+  return (await post("/arrange", params)).json();
+}
+
 // Turns a MIDI file into a song, and returns the same as makeSong.
 export async function convertMidi(file, options) {
   const query = new URLSearchParams(Object.entries(options).flatMap(([name, value]) => [value].flat().map((one) => [name, one])));

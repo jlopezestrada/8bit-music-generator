@@ -2,12 +2,15 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from api_models import (
+    Arrangement,
+    ArrangeRequest,
     ConvertedSong,
     ConvertRequest,
     EffectRequest,
     JingleRequest,
     MelodyRequest,
     MelodyResponse,
+    NoteHeard,
     SectionSummary,
     SongRequest,
     SongResponse,
@@ -21,6 +24,7 @@ from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import WRITERS, mute, save_song, write_songs
 from app.generator import generate_melody
 from app.jingles import JINGLES, make_jingle
+from app.listener import HeardNote, arrange, hear
 from app.midi_reader import read_midi
 from app.options import list_options
 from app.song import Song
@@ -138,6 +142,39 @@ def convert_midi(
         ],
         is_cut=converted.is_cut,
     )
+
+@app.post("/listen", response_model=list[NoteHeard])
+def listen_to_melody(recording: Annotated[bytes, Body(media_type="audio/wav", description="A 16-bit WAV file with one note at a time")]):
+    """
+    Find the notes that someone hums, sings or plays in a recording.
+
+    Args:
+        recording (bytes): Contents of the file.
+
+    Returns:
+        list[NoteHeard]: The notes, for POST /arrange.
+    """
+    try:
+        return [asdict(note) for note in hear(recording)]
+    except ValueError as error:
+        raise _invalid(error)
+
+@app.post("/arrange", response_model=Arrangement)
+def arrange_melody(params: ArrangeRequest):
+    """
+    Find the key and the chords of a melody, to make a song with it.
+
+    Args:
+        params (ArrangeRequest): The melody and its tempo.
+
+    Returns:
+        Arrangement: The options that POST /songs needs. Add a style and a sound to them.
+    """
+    notes = [HeardNote(**note.model_dump()) for note in params.notes]
+    try:
+        return arrange(notes, **params.model_dump(exclude={"notes"}))
+    except ValueError as error:
+        raise _invalid(error)
 
 @app.get("/classics/{name}.mid", response_class=Response)
 def download_classic(name: Literal[*CLASSICS]):

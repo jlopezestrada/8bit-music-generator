@@ -11,6 +11,7 @@ from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import SOUNDS, WRITERS, mute, write_songs
 from app.jingles import JINGLES, make_jingle
+from app.listener import HeardNote, arrange, hear
 from app.midi_reader import read_midi
 from app.song import Song
 from app.soundtrack import plan_soundtrack
@@ -55,6 +56,32 @@ def make_classic(name: str) -> memoryview:
     Make the MIDI file of a famous melody.
     """
     return memoryview(classic_midi(name))
+
+def hear_melody(recording: bytes) -> str:
+    """
+    Find the notes in a WAV file.
+
+    Args:
+        recording (bytes): Contents of the file.
+
+    Returns:
+        str: The start, end and pitch of each note, as JSON.
+    """
+    return json.dumps([asdict(note) for note in hear(bytes(recording))])
+
+def arrange_melody(params: str) -> str:
+    """
+    Find the key and the chords of a melody.
+
+    Args:
+        params (str): The notes, as in hear_melody, and the options of arrange, as JSON.
+
+    Returns:
+        str: Options of compose_song for a song with the melody, as JSON.
+    """
+    options = json.loads(params)
+    notes = [HeardNote(**note) for note in options.pop("notes")]
+    return json.dumps(arrange(notes, **options))
 
 def _describe(song: Song, sound: str, muted: list) -> dict:
     """

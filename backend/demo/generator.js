@@ -27,6 +27,14 @@ export async function makeSong(params) {
   return { song, audio: await makeFile(song, "wav") };
 }
 
+export function hearMelody(file) {
+  return call("hearMelody", file);
+}
+
+export function arrangeMelody(params) {
+  return call("arrangeMelody", params);
+}
+
 export async function convertMidi(file, options) {
   const song = await call("convertMidi", file, options);
   return { song, audio: await makeFile(song, "wav") };

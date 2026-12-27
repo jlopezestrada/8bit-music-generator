@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your melody – 8-bit music generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23c9372c' d='M3 0h4v2H4v4H3z'/><path fill='%2322242b' d='M1 5h3v3H1z'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>8-bit music generator</h1>
+    <nav>
+      <a href="index.html">Songs</a>
+      <a href="own.html" aria-current="page">Your melody</a>
+      <a href="soundtrack.html">Soundtrack</a>
+      <a href="jingles.html">Jingles</a>
+      <a href="effects.html">Sound effects</a>
+      <a href="convert.html">MIDI files</a>
+      <a id="link"></a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="screen" class="screen" aria-label="Your melody">
+      <div class="title">
+        <h2 id="melody-title">A song from your melody</h2>
+        <p id="melody-details" role="status">Hum it or play it on the keys, and the generator adds the chords, the bass and the drums.</p>
+      </div>
+      <canvas id="heard" class="heard" role="img" aria-label="Notes of your melody"></canvas>
+      <div class="transport">
+        <a id="make" class="play" hidden>Make the song</a>
+        <button id="hum" type="button" class="play">Hum it</button>
+        <button id="keys" type="button" class="play">Play it on the keys</button>
+        <button id="stop" type="button" class="play" hidden>Stop</button>
+      </div>
+      <div id="piano" class="piano" role="group" aria-label="Piano"></div>
+      <p class="hint">You hear one bar of clicks before it starts. When you hum, sing “da da da” and keep the clicks in your head. The letters of your keyboard play the piano too.</p>
+    </section>
+
+    <form id="form">
+      <p id="status" role="status"></p>
+      <fieldset>
+        <legend>Before you start</legend>
+        <label class="slider"><span>Tempo: <output id="tempo-text"></output></span> <input id="tempo" type="range" min="60" max="180" step="2" value="100"></label>
+        <label class="slider"><span>Length</span> <select id="bars"></select></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Style</legend>
+        <div id="styles" class="choices styles"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sound</legend>
+        <div id="sounds" class="choices sounds"></div>
+      </fieldset>
+
+      <details>
+        <summary>More options</summary>
+        <div class="fields">
+          <label>Key <select id="key"><option value="">The one that fits best</option></select></label>
+          <label>Scale <select id="scale"><option value="">The one that fits best</option></select></label>
+        </div>
+      </details>
+    </form>
+  </main>
+
+  <script src="own.js" type="module"></script>
+</body>
+</html>
