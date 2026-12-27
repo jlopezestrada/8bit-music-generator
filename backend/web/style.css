@@ -96,6 +96,13 @@ a.play { text-decoration: none; font-family: var(--mono); }
 .piano .black { z-index: 1; flex: none; width: calc(var(--white) * 0.62); height: 62%; margin: 0 calc(var(--white) * -0.31); background: var(--screen); color: var(--screen-muted); }
 .piano .down { background: var(--lead); color: var(--screen); }
 
+.progress { display: block; width: 100%; height: 6px; margin: 10px 0 14px; border: 0; background: var(--screen-line); appearance: none; }
+.progress::-webkit-progress-bar { background: var(--screen-line); }
+.progress::-webkit-progress-value { background: var(--lead); }
+.progress::-moz-progress-bar { background: var(--lead); }
+.next-text { color: var(--screen-muted); }
+#save[aria-pressed="true"] { border-color: var(--lead); color: var(--lead); }
+
 .sections { display: flex; gap: 2px; margin-top: 10px; }
 .sections div {
   flex: 1 1 0;
@@ -288,6 +295,15 @@ summary { cursor: pointer; width: fit-content; }
   font-size: 1.05rem;
   font-weight: 700;
 }
+.surprise, .presets button, .saved button {
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+.surprise { padding: 13px 22px; }
+.surprise:hover, .presets button:hover, .saved button:hover { border-color: var(--ink); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .make:hover { filter: brightness(1.12); }
 .make:active { transform: translateY(1px); }
 .make:disabled { opacity: 0.6; cursor: progress; }
@@ -302,6 +318,8 @@ summary { cursor: pointer; width: fit-content; }
 .recent ul { margin: 0; padding: 0; list-style: none; }
 .recent li { border-top: 1px solid var(--line); }
 .recent a { display: block; padding: 9px 0; color: inherit; }
+.saved li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.saved button { flex: none; padding: 5px 10px; }
 
 @media (prefers-color-scheme: dark) {
   #status.error { color: #ff9d94; }
@@ -321,7 +339,7 @@ summary { cursor: pointer; width: fit-content; }
   .tracks li { grid-template-columns: auto 1fr auto; }
   .tracks [value="other"] { grid-column: 2; justify-self: start; }
   header { flex-direction: column; gap: 6px; }
-  .make { width: 100%; }
+  .make, .surprise { width: 100%; }
   .slider { flex-direction: column; align-items: stretch; gap: 6px; }
   .slider span, .slider [type="number"] { flex: none; }
 }

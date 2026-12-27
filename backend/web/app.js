@@ -3,6 +3,7 @@ import { MelodyEditor, readEdits } from "./melody.js";
 import {
   $, addRecent, choice, clock, copyLink, download, randomSeed, showError, showHeaderLink, showStatus, soundTitle, title, words,
 } from "./page.js";
+import { isSaved, showSaveButton, showSaved, toggleSaved } from "./saved.js";
 import { INSTRUMENTS, Screen } from "./screen.js";
 import { SectionEditor } from "./sections.js";
 
@@ -39,7 +40,10 @@ async function start() {
   }
   buildForm();
   $("form").addEventListener("submit", submit);
+  $("surprise").addEventListener("click", surprise);
   $("share").addEventListener("click", copyLink);
+  $("save").addEventListener("click", saveSong);
+  showSaved(showSave);
   $("edit").addEventListener("click", toggleEditor);
   $("edit-chords").addEventListener("click", () => {
     $("arrange").hidden = !$("arrange").hidden;
@@ -163,6 +167,14 @@ function submit(event) {
   const kept = Object.fromEntries(["seed", ...CHANGES].map((name) => [name, wanted?.[name]]));
   openSong($("keep").checked ? { ...form, ...kept, melody: melodyFor(form.style) } : { ...form, seed: randomSeed() });
   if (keepOnce) $("keep").checked = keepOnce = false;
+  edited = false;
+}
+
+// Makes a song in any style and sound, with the length that is chosen.
+function surprise() {
+  const any = (values) => values[Math.floor(Math.random() * values.length)];
+  const others = Object.keys(options.styles).filter((style) => style !== current?.song.style);
+  openSong({ ...readForm(), style: any(others), sound: any(Object.keys(options.sounds)), key: "", scale: "", tempo: "", seed: randomSeed() });
   edited = false;
 }
 
@@ -311,12 +323,27 @@ function showSong(params, song) {
   showChords();
 
   // The list has each song once, with the instruments and melody that it had the last time.
-  addRecent(linkTo(withoutChanges(current.params)), linkTo(current.params),
-    [name, `${soundTitle(song.sound)} sound`, clock(song.seconds), ...details].join(", "));
+  current.text = [name, `${soundTitle(song.sound)} sound`, clock(song.seconds), ...details].join(", ");
+  addRecent(linkTo(withoutChanges(current.params)), linkTo(current.params), current.text);
+  showSave();
   $("soundtrack-link").href = "soundtrack.html#" + new URLSearchParams(
     { seed: song.seed, style: song.melody ?? song.style, sound: song.sound, key: song.key });
   $("jingles-link").href = "jingles.html#" + new URLSearchParams({ sound: song.sound, key: song.key });
   $("effects-link").href = "effects.html#" + new URLSearchParams({ key: song.key });
+}
+
+// Saving. A song that changes after it is saved is another one, so both can be in the list.
+
+function showSave() {
+  if (current) showSaveButton(linkTo(current.params));
+}
+
+function saveSong() {
+  const link = linkTo(current.params);
+  if (!toggleSaved({ link, text: current.text })) showError(new Error("This browser does not let the page save songs."));
+  else showStatus(isSaved(link) ? "Saved. It stays in this browser, in the list under the options." : "");
+  showSave();
+  showSaved(showSave);
 }
 
 function showInstruments() {
