@@ -162,7 +162,7 @@ test("the prologue can be played with the buttons, from the bed to the door", as
   sim.hold("left", 6);
   sim.tap("attack", 2);
   readTo(sim, "did not let it fall");
-  sim.tap("attack", 60);
+  while (sim.world.dialog) sim.tap("attack", 4);
   const left = [];
   for (let i = 0; i < 700 && !state.flags.story_quiet && !sim.world.dialog; i++) {
     sim.wait(1);

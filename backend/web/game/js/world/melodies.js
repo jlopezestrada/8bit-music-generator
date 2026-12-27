@@ -17,6 +17,8 @@ const SLEEP_TICKS = 60 * 8;
 export function playMelody(world, id, { bell = null } = {}) {
   const { state } = world;
   if (id === "home") {
+    // Some places do not let go: options.noHome of a map, such as the last one.
+    if (world.map.options.noHome) return world.showBanner(tr("The song cannot leave this place"));
     if (bell) world.warp(bell.map, bell.spot ?? { x: bell.x, y: bell.y, dir: bell.dir ?? "down" }, { sound: "teleport" });
   } else if (id === "rain") {
     if (!world.weather.outdoors) return world.showBanner(tr("There is no sky here"));

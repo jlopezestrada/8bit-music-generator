@@ -10,9 +10,9 @@ const KEYS = {
   KeyM: "map", Tab: "map",
   KeyQ: "prev", KeyE: "next",
 };
-const KEY_NAMES = { attack: "Z", tool: "X", roll: "C", menu: "Enter", map: "M" };
-const TOUCH_NAMES = { attack: "A", tool: "B", roll: "C", menu: "Menu", map: "Map" };
-const PAD_NAMES = { attack: "A", tool: "X", roll: "B", menu: "Start", map: "Select" };
+const KEY_NAMES = { attack: "Z", tool: "X", roll: "C", menu: "Enter", map: "M", prev: "Q", next: "E" };
+const TOUCH_NAMES = { attack: "A", tool: "B", roll: "C", menu: "Menu", map: "Map", prev: "⇄", next: "⇄" };
+const PAD_NAMES = { attack: "A", tool: "X", roll: "B", menu: "Start", map: "Select", prev: "L", next: "R" };
 // Buttons of a standard gamepad.
 const PAD = { 0: "attack", 1: "roll", 2: "tool", 3: "tool", 4: "prev", 5: "next", 6: "prev", 7: "next", 8: "map", 9: "menu", 12: "up", 13: "down", 14: "left", 15: "right" };
 
@@ -30,7 +30,7 @@ export function currentDevice() {
 export function connectKeyboard(input) {
   addEventListener("keydown", (event) => {
     const button = KEYS[event.code];
-    if (!button || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!button || event.target.closest?.("dialog") || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target.closest?.("input, textarea, select")) return;
     event.preventDefault();
     device = "keyboard";

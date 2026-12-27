@@ -89,6 +89,7 @@ export class Game {
     screen.tick = this.ticks;
     screen.fade = 0;
     screen.wave = 0;
+    screen.tint = [1, 1, 1];
     screen.lit = false;
     screen.unlit = 0;
     for (const scene of this.scenes.slice(Math.max(0, first))) scene.draw(screen);

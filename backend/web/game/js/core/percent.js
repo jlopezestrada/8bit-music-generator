@@ -6,10 +6,9 @@ import { VOICES, TOOLS } from "./state.js";
 
 export const TOTALS = { voices: VOICES.length, tools: TOOLS.length, pieces: 28, crickets: 30, charms: 16, melodies: 4, records: 11 };
 
-/** The heart pieces that were found. Four of them become a heart, and each guardian and the whole cricket choir give one too. */
+/** The heart pieces that were found. Four of them become a heart. */
 export function piecesFound(state) {
-  const extra = state.maxLife / 2 - 3 - state.voices.length - (cricketsFound(state) >= TOTALS.crickets ? 1 : 0);
-  return Math.min(TOTALS.pieces, Math.max(0, extra) * 4 + state.pieces);
+  return Math.min(TOTALS.pieces, state.stats?.pieces ?? 0);
 }
 
 export function cricketsFound(state) {

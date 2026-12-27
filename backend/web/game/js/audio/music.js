@@ -316,6 +316,14 @@ export class Music {
     }
   }
 
+  /** End the jingle that sounds now, if there is one. */
+  hushJingle(fade = 0.15) {
+    if (!this.ringing || !this.context) return;
+    this.ringing.fader.to(0, fade);
+    this.ringing.source.stop(this.context.currentTime + fade + 0.05);
+    this.hush.to(1, 0.3);
+  }
+
   /**
    * Play a jingle over the music, which goes almost silent and comes back.
    * @returns {number} its length in seconds

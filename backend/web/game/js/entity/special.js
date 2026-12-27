@@ -3,6 +3,7 @@
 import { TILE } from "../core/const.js";
 import { getSprite } from "../gfx/sprite.js";
 import { check, setFlag } from "../world/progress.js";
+import { TALKS } from "../story/talks.js";
 import { register, Entity } from "./entity.js";
 
 /** Five lines of music that close a way while there is a fight. Properties: w, h (pixels). */
@@ -191,7 +192,7 @@ class Sprout extends Entity {
 }
 register("sprout", Sprout);
 
-/** Something that shines on the floor until it is looked at. Properties: item, count, flag, run (a cutscene). */
+/** Something that shines on the floor until it is looked at. Properties: item, count, flag, run (a cutscene, or the name of a conversation). */
 class Glint extends Entity {
   constructor(world, x, y, props) {
     super(world, x, y, { w: 12, h: 12, ...props });
@@ -206,7 +207,7 @@ class Glint extends Entity {
     setFlag(world, flag);
     world.run(function* (c) {
       if (props.item) yield* c.give(props.item, { count: props.count ?? 1 });
-      if (props.run) yield* props.run(c);
+      if (props.run) yield* (typeof props.run === "string" ? TALKS[props.run] : props.run)(c);
     });
   }
 

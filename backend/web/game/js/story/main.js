@@ -156,7 +156,10 @@ addTalks({
   },
 
   *story_bonk(c, pendulum) {
-    yield 16;
+    for (let i = 0; i < 24; i++) {
+      c.world.player.tickBody(); // the blow still carries them away
+      yield;
+    }
     if (pendulum.bumps === 1) yield* c.say("viola", "Was that the clock, or your head? {y}Roll{/}, dear! With {roll}!", { mood: "happy" });
     else yield* c.say("chip", "I am winning. It is getting tired.", { mood: "angry" });
   },

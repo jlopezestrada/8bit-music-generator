@@ -23,6 +23,7 @@ const SPAWN_MARGIN = 40; // pixels outside of the picture where things of a larg
 const DESPAWN_MARGIN = 200;
 const ROAM_LIMIT = 24 * TILE; // rooms larger than this only keep what is close to the picture
 const CELL = 8; // tiles of each square of the index of objects
+const INNER_BEAT = 30; // ticks of a beat while there is no music, so that nothing stands still
 
 export class World {
   /**
@@ -93,6 +94,7 @@ export class World {
     this.changes = (this.map.changes ?? []).concat(this.map.options.changes ?? []).map((change) => ({ ...change, on: false, before: null }));
     this.#tickChanges(true);
     this.#indexObjects();
+    this.live = this.map.objects.filter((object) => object.live);
     this.map.options.onLoad?.(this);
 
     const spot = typeof where === "string" ? this.map.spots[where] : where;
@@ -222,9 +224,40 @@ export class World {
     }
     if (this.age % 30) return;
     for (const entity of this.entities) {
-      if (!entity.object || entity.keep || this.sees(entity, DESPAWN_MARGIN)) continue;
+      // Enemies that others have brought in go away for good.
+      const stray = !entity.object && entity.team === "foe" && !entity.boss;
+      if ((!entity.object && !stray) || entity.keep || this.sees(entity, DESPAWN_MARGIN)) continue;
       entity.dead = true;
-      this.spawned.delete(entity.object);
+      if (entity.object) this.spawned.delete(entity.object);
+    }
+  }
+
+  /**
+   * Things usually look at their condition (when) only when they come into the world. Those with
+   * live: true come and go at the moment when it changes, also in front of the player.
+   */
+  #tickLive() {
+    for (const object of this.live) {
+      if (object.room && object.room !== this.room?.id) continue;
+      const now = progress.check(this, object.when);
+      const x = (object.x + 0.5) * TILE, y = (object.y + 0.5) * TILE;
+      if (object.type === "prop") {
+        const placed = this.props.find((one) => one.object === object);
+        if (Boolean(placed) === now) continue;
+        if (now) this.addProp(object);
+        else this.#liftProp(placed);
+        if (this.sees({ x, y })) this.fx("poof", x, y + TILE / 2);
+        continue;
+      }
+      const there = this.entities.find((entity) => entity.object === object && !entity.dead);
+      if (now && !there && !this.cleared.has(object) && !object.hidden && (!this.#large || this.sees({ x, y }, SPAWN_MARGIN))) {
+        this.spawned.delete(object);
+        this.#spawnObject(object);
+      } else if (!now && there) {
+        there.dead = true;
+        this.spawned.delete(object);
+      } else continue;
+      if (this.sees({ x, y })) this.fx("poof", x, y + TILE / 2);
     }
   }
 
@@ -382,11 +415,13 @@ export class World {
   }
 
   removeProp(id) {
-    for (const placed of this.props.filter(({ object }) => object.id === id)) {
-      const { object, prop } = placed;
-      for (let y = 0; y < prop.h; y++) for (let x = 0; x < prop.w; x++) this.blocked[(object.y + y) * this.map.w + object.x + x] = 0;
-      this.props.splice(this.props.indexOf(placed), 1);
-    }
+    for (const placed of this.props.filter(({ object }) => object.id === id)) this.#liftProp(placed);
+  }
+
+  #liftProp(placed) {
+    const { object, prop } = placed;
+    for (let y = 0; y < prop.h; y++) for (let x = 0; x < prop.w; x++) if (this.map.inside(object.x + x, object.y + y)) this.blocked[(object.y + y) * this.map.w + object.x + x] = 0;
+    this.props.splice(this.props.indexOf(placed), 1);
   }
 
   /** Walls that were broken, and so on, stay that way. */
@@ -752,8 +787,14 @@ export class World {
 
   #tickBeat() {
     const beat = this.audio.beat();
-    this.beatTick = beat.playing && beat.count !== this.beat.count;
-    this.beat = beat;
+    if (beat.playing) {
+      this.beatTick = beat.count !== this.beat.count;
+      this.beat = beat;
+      return;
+    }
+    // Enemies and machines wait for beats, so they go on without music. Nothing is "in time" then.
+    this.beatTick = this.age % INNER_BEAT === 0;
+    this.beat = { count: Math.floor(this.age / INNER_BEAT), phase: (this.age % INNER_BEAT) / INNER_BEAT, tempo: 3600 / INNER_BEAT, playing: false };
   }
 
   // Cutscenes
@@ -770,6 +811,22 @@ export class World {
     return running;
   }
 
+  /** Scenes move people through anything. If the player ends inside of a wall, take them to the closest free place. */
+  freePlayer() {
+    const { player } = this;
+    if (!this.map || this.slide || this.blocks(player, player.x, player.y) !== "tile") return;
+    for (let r = 2; r < TILE * 4; r += 2) {
+      for (let i = 0; i < 16; i++) {
+        const x = player.x + Math.cos((i / 8) * Math.PI) * r, y = player.y + Math.sin((i / 8) * Math.PI) * r;
+        const ground = this.groundAt(x, y);
+        if (ground.fall || ground.deep || this.blocks(player, x, y)) continue;
+        player.x = x;
+        player.y = y;
+        return;
+      }
+    }
+  }
+
   /** Whether a cutscene or a text holds everything still. */
   get busy() {
     return this.scripts.some((script) => !script.free) || Boolean(this.warping) || Boolean(this.slide);
@@ -784,6 +841,7 @@ export class World {
       const { value, done } = script.steps.next();
       if (done) {
         this.scripts.splice(this.scripts.indexOf(script), 1);
+        if (!script.free) this.freePlayer();
         script.then?.(value);
       } else if (typeof value === "number") {
         script.waiting = Math.max(0, value - 1);
@@ -837,6 +895,7 @@ export class World {
       this.state.ticks++;
     }
     if (this.changes.length && this.age % 6 === 0) this.#tickChanges();
+    if (this.live.length && this.age % 6 === 3 && !this.slide) this.#tickLive();
     if (this.rainTicks > 0 && !--this.rainTicks) {
       this.weather.override = null;
       this.signal("map:rain", false);

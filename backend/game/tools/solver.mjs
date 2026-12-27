@@ -18,9 +18,9 @@ import { ITEMS } from "../../web/game/js/data/items.js";
 import { MELODIES } from "../../web/game/js/world/melodies.js";
 
 const HOOK_TILES = 7;
-const THROW_TILES = 7; // of the Cymbal
+const THROW_TILES = 6; // of the Cymbal, which flies a bit more
 const WAYS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
-const SOLID_THINGS = new Set(["npc", "sign", "chest", "torch", "decor", "crystal", "lever", "shrine", "songstone", "sprout", "rock"]);
+const SOLID_THINGS = new Set(["npc", "sign", "chest", "torch", "decor", "crystal", "lever", "shrine", "songstone", "sprout", "rock", "echo_statue", "tone_stone", "mirror", "beam_source", "beam_target", "cannon", "fan"]);
 
 /** Whether an object is in the way for good. */
 function isInTheWay(object) {
@@ -39,7 +39,13 @@ class Signals extends Set {
 }
 
 export class Solver {
-  constructor({ state = {}, log = null } = {}) {
+  /**
+   * @param {object} options state (changes to a new game), within ({ map, x, y, w, h }: stay in that part of a
+   *   map, such as one region of the world), and only (maps that can be visited; all by default).
+   */
+  constructor({ state = {}, log = null, within = null, only = null } = {}) {
+    this.within = within;
+    this.only = only;
     this.state = { ...newState(), ...state };
     this.world = {
       state: this.state, player: { heal() {} }, map: null,
@@ -68,6 +74,7 @@ export class Solver {
 
   open(id) {
     if (this.places.has(id)) return this.places.get(id);
+    if (this.only && !this.only.includes(id)) return null;
     if (!hasMap(id)) {
       this.problems.add(`There is no map called ${id}`);
       return null;
@@ -80,6 +87,9 @@ export class Solver {
     for (const object of map.objects) {
       if (object.type === "door") for (const at of this.#doorTiles(map, object)) place.doors.set(at, object);
       if (object.type === "platform") this.#platform(place, object);
+      // Machines that carry the player over a gap, or that are a floor from time to time
+      if (object.type === "crumble" || (object.type === "beat_block" && object.floor)) this.#platform(place, { ...object, path: [], size: object.size ?? 1 });
+      if (object.type === "spin_gear") this.#platform(place, { ...object, path: [], size: object.size ?? 3, x: object.x - ((object.size ?? 3) - 1) / 2, y: object.y - ((object.size ?? 3) - 1) / 2 });
     }
     this.places.set(id, place);
     this.#layProps(place);
@@ -137,6 +147,7 @@ export class Solver {
   stands(place, x, y) {
     const { map } = place;
     if (!map.inside(x, y)) return false;
+    if (this.within && map.id === this.within.map && (x < this.within.x || y < this.within.y || x >= this.within.x + this.within.w || y >= this.within.y + this.within.h)) return false;
     const at = y * map.w + x;
     if (place.blocked[at]) return false;
     const over = OVERS[map.overs[at]], ground = GROUNDS[map.grounds[at]];
@@ -339,6 +350,14 @@ export class Solver {
       } else if (type === "plate") {
         const heavy = this.has("mirror") || map.objects.some((other) => other.type === "block" && other.room === room);
         if (object.heavy ? heavy : this.touches(place, object)) signals("plate");
+      } else if (type === "beam_target" && object.id) {
+        if (this.#stepsOnRoom(place, room)) this.#signal(place, room, `beam:${object.id}`);
+      } else if (type === "echo_statue" && object.id) {
+        if (this.fork && this.touches(place, object)) this.#signal(place, room, `song:${object.id}`);
+      } else if (type === "mirror" && object.id) {
+        if (this.touches(place, object)) for (const way of ["se", "sw", "nw", "ne"]) this.#signal(place, room, `face:${object.id}:${way}`);
+      } else if (type === "bounce_shroom") {
+        if (this.#stepsOn(place, object)) this.#bounce(place, object);
       } else if (type === "torch" && object.id) {
         if (object.lit || (this.has("lamp") && this.touches(place, object, true)) || (this.has("horn") && this.touches(place, object))) signals("torch");
       } else if (type === "block" && object.id && this.touches(place, object)) {
@@ -359,6 +378,12 @@ export class Solver {
       if (extra.gives) this.#take(place, { x: 0, y: 0 }, [extra.gives].flat(), `scene ${extra.name ?? ""}`);
       if (extra.to) this.start(extra.to, extra.spot ?? "start");
     }
+  }
+
+  /** Where a mushroom throws the player to. */
+  #bounce(place, { x, y, dir = "up", tiles = 4 }) {
+    const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir] ?? [0, -1];
+    this.#reach(place, Math.round(x) + dx * tiles, Math.round(y) + dy * tiles);
   }
 
   #stepsOnRoom(place, id) {
@@ -416,7 +441,7 @@ export class Solver {
         this.moved = true;
         // What only lasts while a plate is held down needs something to hold it.
         if (rule.keep === false && [rule.when].flat().some((signal) => signal.startsWith("plate:")) && [rule.do].flat().some((action) => action.open)) {
-          const holds = this.has("mirror") || map.objects.some((object) => object.room === room.id && ["block", "pot", "rock"].includes(object.type))
+          const holds = this.has("mirror") || map.objects.some((object) => object.room === room.id && ["block", "rock"].includes(object.type))
             || map.objects.some((object) => object.room === room.id && object.type === "plate" && object.stay);
           if (!holds) this.problems.add(`${place.id}, room ${room.id}: a plate opens a door only while it is down, and nothing can hold it`);
         }

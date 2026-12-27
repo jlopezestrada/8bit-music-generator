@@ -25,10 +25,9 @@ const TURN = Math.PI * 2;
 const SIDE = { right: "e", left: "w", down: "s", up: "n" };
 const mod = (value, size) => ((value % size) + size) % size;
 
-/** The time in beats, such as 12.5. Without music it goes on at 120 beats per minute. */
-export function beatClock(world) {
-  const { playing, count, phase } = world.beat;
-  return playing ? count + phase : world.age / 30;
+/** The time in beats, such as 12.5. It goes on without music. */
+export function beatClock({ beat }) {
+  return beat.count + beat.phase;
 }
 
 /** Whether something with the properties beat, bar and offset is on in a beat, given by its number. */

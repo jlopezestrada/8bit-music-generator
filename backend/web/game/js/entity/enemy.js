@@ -62,7 +62,14 @@ export class Enemy extends Actor {
 
   tick() {
     this.tickBody();
-    if (this.tickStatus()) return;
+    if (this.tickStatus()) {
+      // Whatever it was doing is over: it starts again from the top of its brain.
+      if (!this.stats.heavy) {
+        this.script = null;
+        this.waiting = 0;
+      }
+      return;
+    }
     if (!this.awake && !this.boss) return;
     if (!this.script) this.script = this.brain();
     this.tickScript();
@@ -154,7 +161,10 @@ export class Enemy extends Actor {
 
   // Pieces of brains. Use them with yield*.
 
-  /** Wait for the next beat of the music. count waits for more. */
+  /**
+   * Wait for the next beat of the music. count waits for more. world.beatTick stays true for the
+   * rest of that tick, so a loop of yours that looks at it must yield first.
+   */
   *untilBeat(count = 1) {
     for (let i = 0; i < count; i++) {
       do yield; while (!this.world.beatTick);

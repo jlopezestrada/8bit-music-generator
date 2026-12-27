@@ -2,6 +2,7 @@
 //
 //   node game/tools/mapshot.mjs oak --out oak.png                      # a whole dungeon
 //   node game/tools/mapshot.mjs world --rect 80,96,40,20 --scale 3     # left, top, width and height in tiles
+//   node game/tools/mapshot.mjs oak --room hub --grid                  # one room, with the names of its things
 //   node game/tools/mapshot.mjs test --file /path/to/test-map.mjs      # a map that is not in the game yet
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
@@ -19,6 +20,7 @@ const { values, positionals } = parseArgs({
   options: {
     file: { type: "string" },
     rect: { type: "string" },
+    room: { type: "string" },
     out: { type: "string", default: "map.png" },
     scale: { type: "string", default: "1" },
     grid: { type: "boolean", default: false }, // lines every 10 tiles, with their numbers
@@ -26,10 +28,12 @@ const { values, positionals } = parseArgs({
   },
 });
 if (values.file) await import(pathToFileURL(values.file));
-else await import("../../web/game/js/maps/index.js");
+else await import("../../web/game/js/game.js"); // everything, also the sprites of each region
 
 const map = loadMap(positionals[0] ?? "world");
-const [x, y, w, h] = values.rect ? values.rect.split(",").map(Number) : [0, 0, map.w, map.h];
+const room = values.room ? map.rooms.find(({ id }) => id === values.room) : null;
+if (values.room && !room) throw new Error(`The map has no room called ${values.room}: ${map.rooms.map(({ id }) => id).join(", ")}`);
+const [x, y, w, h] = room ? [room.x, room.y, room.w, room.h] : values.rect ? values.rect.split(",").map(Number) : [0, 0, map.w, map.h];
 const screen = new Screen(w * TILE, h * TILE);
 screen.ox = -x * TILE;
 screen.oy = -y * TILE;

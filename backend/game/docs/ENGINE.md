@@ -44,6 +44,7 @@ sim.game.immortal = true;   // nothing hurts Chip
 sim.fight();                // hit everything until the room is clear or the guardian is free
 sim.world.load("oak", { x: 45, y: 6, dir: "up" });   // go somewhere at once
 sim.shot("/tmp/oak.png", 3);  // what the player sees. Look at it!
+new Solver({ state, within: { map: "world", x: 160, y: 106, w: 80, h: 54 }, only: ["world", "coast_shop"] });  // one region (tools/solver.mjs)
 ```
 
 Always look at pictures of what you make. A thing that passes the tests can still look wrong.
@@ -96,7 +97,7 @@ Tiles that change for a whole map, such as the level of the water, are `changes`
 
 ### Conditions
 
-They are in `check()` of `world/progress.js`: `"flag"`, `"!flag"`, `"voice:bass"`, `"voices:3"`, `"tool:hook"`, `"gear:gloves"`, `"item:letter"`, `"charm:moon"`, `"melody:rain"`, `"sky:night"`, `"fork:2"`, `"notes:50"`, `"signal:map:x"`, a list of them, or a function of the world. Any object of a map can have `when`, and is only there if it is true when the place loads.
+They are in `check()` of `world/progress.js`: `"flag"`, `"!flag"`, `"voice:bass"`, `"voices:3"`, `"tool:hook"`, `"gear:gloves"`, `"item:letter"`, `"charm:moon"`, `"melody:rain"`, `"sky:night"`, `"fork:2"`, `"notes:50"`, `"signal:map:x"`, a list of them, or a function of the world. Any object of a map can have `when`, and is only there if it is true when it comes into the world. With `live: true` it also comes and goes at the moment when the condition changes, in front of the player (props too).
 
 ## The world
 
@@ -148,6 +149,8 @@ register("mumble", Mumble);
 
 A hit of the first fork takes 1, and 2 in time with the music. The Silver Fork takes 2, and the golden one 3. `damage` is in halves of a heart. The pieces for brains are at the end of `entity/enemy.js`: `untilBeat`, `walkFor`, `walkTo`, `wander`, `leap`, `shoot`, `linedUp`, `faceTarget`, `near`, `world.pathTo`. **Every attack must be announced** with a pose, a shake or a sound, at least 20 ticks before it can hurt. Sprites look to the left, or have an animation for each side (`move_left`, `move_up`...).
 
+After a stun, frost or sleep, `brain()` starts again from its top, so set there what it changes (`this.mood`, `this.guard`...).
+
 Guardians extend `Boss` (`entity/boss.js`), which gives them their arrival, life bar, phases, open moments (`yield* this.rest(ticks, blows)`), and their end with its reward. Put one in its room with `{ type: "grumbole", when: "!boss:grumbole", reward: ["heart_full", "voice_bass"], exit: { to: "world", spot: "door:oak" } }`.
 
 ## Talking and scenes
@@ -168,15 +171,19 @@ addTalks({
 
 `world/cutscene.js` has it all: `say`, `ask`, `give`, `reward`, `take`, `pay`, `walk`, `face`, `pose`, `emote`, `hop`, `spawn`, `remove`, `pan`, `panBack`, `fadeOut`, `fadeIn`, `travel`, `song`, `sound`, `shake`, `together`, `scene`, `is`, `flag`, and `yield 30` to wait. Moods depend on the face: `calm`, `happy`, `sad`, `angry`, `surprised`... An npc without a `talk` function can have texts: `talk: ["One.", "Two."]` (each talk says the next one), or `talk: [["First box.", "Second box."]]`.
 
+Jingles go over the music; `noHome: true` in the options of a map forbids the song Homecoming there.
+
 Texts are at most 90 characters, and appear in boxes of three lines. Colour words with `{y}gold{/}`. `{attack}`, `{tool}`, `{roll}`, `{menu}` and `{name}` are filled in.
 
 **Tell the solver.** What code gives cannot be seen in a map, so write it next to the person or trigger: `{ type: "npc", who: "brine", talk: "brine", needs: ["item:pearl"], gives: ["flippers"], sets: ["met_brine"] }`.
 
-A quest for the notebook of the player goes in `story/quests.js`, with `addQuests`.
+A quest for the notebook of the player is added with `addQuests` (see `story/quests.js`). A step can have the place to go to as its third part: `[condition, text, { x, y }]`, in tiles of the world. To put something into a map that is not yours, such as a messenger of your quest, use `addObjects(mapId, [...])` of `world/map.js`.
+
+`townie` (`entity/things-meadow.js`) is a person who dozes until a Voice is free and then dances: good for the crowd of a village.
 
 ## Sound and music
 
-`world.sound(name, { volume, pitch, pan })` plays an effect of `data/sounds.js`. `world.soundAt(name, thing)` makes it quieter when it is far. Songs are in `data/songs.js`; a place says its own with `music`. `world.beatTick` is true in the tick of each beat, `world.beat` is `{ count, phase, tempo, playing }`, and `world.inTime` says whether a hit now would be in time.
+`world.sound(name, { volume, pitch, pan })` plays an effect of `data/sounds.js`. `world.soundAt(name, thing)` makes it quieter when it is far. Songs are in `data/songs.js`; a place says its own with `music`. `world.beatTick` is true during the whole tick of each beat (so a loop that looks at it yields first), also when there is no music, `world.beat` is `{ count, phase, tempo, playing }`, and `world.inTime` says whether a hit now would be in time.
 
 ## Looks
 

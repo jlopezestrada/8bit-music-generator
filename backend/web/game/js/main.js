@@ -4,6 +4,7 @@ import { VIEW_W, VIEW_H, FPS } from "./core/const.js";
 import { Screen } from "./gfx/screen.js";
 import { GameAudio } from "./audio/index.js";
 import { Game } from "./game.js";
+import { tr } from "./core/i18n.js";
 import { connectKeyboard, connectTouch, readGamepad, buttonName } from "./controls.js";
 
 const canvas = document.getElementById("screen");
@@ -29,6 +30,40 @@ game.saveSettings = function saveSettings() {
   document.body.classList.toggle("scanlines", this.settings.scanlines);
 };
 document.body.classList.toggle("scanlines", game.settings.scanlines);
+
+/**
+ * Show a box with a text to copy, or to write one. Returns a promise of the text, or null.
+ * @param {object} question title, text, value, readOnly
+ */
+game.prompt = ({ title, text, value = "", readOnly = false }) => new Promise((resolve) => {
+  const box = document.getElementById("prompt");
+  const area = box.querySelector("textarea"), [copy, , ok] = box.querySelectorAll("button");
+  box.querySelector("h2").textContent = title;
+  box.querySelector("p").textContent = text;
+  area.value = value;
+  area.readOnly = readOnly;
+  copy.hidden = !readOnly;
+  copy.textContent = tr("Copy");
+  ok.hidden = readOnly;
+  copy.onclick = async () => {
+    area.select();
+    try {
+      await navigator.clipboard.writeText(area.value);
+    } catch {
+      document.execCommand("copy"); // where the clipboard is not allowed
+    }
+    copy.textContent = tr("Copied");
+  };
+  box.returnValue = "cancel";
+  box.onclose = () => {
+    canvas.focus();
+    resize();
+    resolve(box.returnValue === "ok" || readOnly ? area.value : null);
+  };
+  box.showModal();
+  area.focus();
+  area.select();
+});
 
 connectKeyboard(game.input);
 connectTouch(game.input, document.getElementById("touch"));

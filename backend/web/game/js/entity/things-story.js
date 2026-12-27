@@ -592,13 +592,13 @@ class Pendulum extends Entity {
     this.bumps++;
     const way = player.y < this.y ? -1 : 1;
     player.stop();
+    if (this.bumps === 1 || this.bumps % 4 === 0) world.run((c) => TALKS.story_bonk(c, this));
     player.push(0, way, 3.3);
     player.hop(1.7);
     world.sound("bounce");
     world.sound("cymbal_hit", { pitch: 0.5, volume: 0.6 });
     world.fx("hit_spark", (player.x + this.x) / 2, player.y - 6);
     world.shake(6, 1);
-    if (this.bumps === 1 || this.bumps % 4 === 0) world.run((c) => TALKS.story_bonk(c, this));
   }
 
   draw(screen) {

@@ -86,17 +86,30 @@ export class Sim {
    */
   goTo(x, y, limit = 60 * 40, avoid = null) {
     const { world } = this;
+    let field = null, age = 0, map = null, stuck = 0, last = "";
     for (let i = 0; i < limit; i++) {
-      const { player, map } = world;
+      const { player } = world;
       if (player.tx === x && player.ty === y) return true;
-      const field = flood(world, x, y, avoid);
+      // Looking for the way is slow on the world map, so it is only done again now and then, or when stuck.
+      const now = `${Math.round(player.x)},${Math.round(player.y)}`;
+      stuck = now === last ? stuck + 1 : 0;
+      last = now;
+      if (!field || map !== world.map || ++age > 150 || stuck > 8) {
+        map = world.map;
+        field = flood(world, x, y, avoid, player);
+        age = stuck = 0;
+      }
       const at = player.ty * map.w + player.tx;
       let best = field.get(at) ?? Infinity, step = null;
       for (const [dx, dy, button] of [[0, -1, "up"], [0, 1, "down"], [-1, 0, "left"], [1, 0, "right"]]) {
         const value = field.get(at + dy * map.w + dx);
         if (value !== undefined && value < best) [best, step] = [value, [dx, dy, button]];
       }
-      if (!step) return false;
+      if (!step) {
+        if (!age) return false;
+        field = null; // something has pushed the player out of the way
+        continue;
+      }
       // Stay in the middle of the tiles, so that corners do not get in the way.
       const cx = (player.tx + 0.5) * 16, cy = (player.ty + 0.5) * 16;
       const { input } = this.game;
@@ -157,11 +170,12 @@ export class Sim {
   }
 }
 
-function flood(world, x, y, avoid) {
+function flood(world, x, y, avoid, player) {
+  const goal = player.ty * world.map.w + player.tx;
   const { map } = world;
   const field = new Map([[y * map.w + x, 0]]);
   let edge = [[x, y]];
-  for (let d = 1; edge.length && d < 400; d++) {
+  for (let d = 1; edge.length && d < 600 && !field.has(goal); d++) {
     const next = [];
     for (const [ex, ey] of edge) {
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {

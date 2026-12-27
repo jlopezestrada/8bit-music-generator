@@ -101,6 +101,7 @@ export class Dialog {
 
   draw(screen) {
     const x = (VIEW_W - BOX_W) / 2, y = this.top ? 24 : VIEW_H - BOX_H - 5;
+    screen.brighten(x, y, BOX_W, BOX_H);
     screen.shade(x + 2, y + 3, BOX_W, BOX_H, 2);
     screen.panel(x, y, BOX_W, BOX_H);
     let left = x + 9;
@@ -113,6 +114,7 @@ export class Dialog {
     }
     if (this.name) {
       const width = textWidth(this.name) + 10;
+      screen.brighten(left - 3, y - 8, width, 14);
       screen.panel(left - 3, y - 8, width, 14, { inner: null });
       screen.text(this.name, left + 2, y - 5, "p");
     }
@@ -125,6 +127,7 @@ export class Dialog {
   #drawOptions(screen, x, y) {
     const w = Math.max(...this.options.map(textWidth)) + 26, h = this.options.length * 13 + 8;
     const left = x + BOX_W - w, top = this.top ? y + BOX_H + 3 : y - h - 3;
+    screen.brighten(left, top, w, h);
     screen.panel(left, top, w, h);
     this.options.forEach((option, i) => {
       if (i === this.choice) screen.text("→", left + 7, top + 6 + i * 13, "p");

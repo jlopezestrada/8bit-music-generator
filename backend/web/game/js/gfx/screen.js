@@ -233,6 +233,13 @@ export class Screen {
     }
   }
 
+  /** Keep an area readable in the dark, for texts over the world. */
+  brighten(x, y, w, h) {
+    if (!this.lit) return;
+    const x0 = clamp(Math.round(x), 0, this.w), x1 = clamp(Math.round(x + w), 0, this.w);
+    for (let j = clamp(Math.round(y), 0, this.h); j < Math.min(this.h, Math.round(y + h)); j++) this.light.fill(2, j * this.w + x0, j * this.w + x1);
+  }
+
   /**
    * Turn the picture into red, green, blue and opacity.
    * @param {Uint32Array} out One number per pixel, as ImageData stores them.

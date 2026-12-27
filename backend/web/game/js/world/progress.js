@@ -71,6 +71,7 @@ export function give(world, id, count = 1) {
     case "compass": (state.dungeon[dungeon] ??= {}).compass = true; break;
     case "piece":
       state.pieces += n;
+      state.stats.pieces = (state.stats.pieces ?? 0) + n;
       while (state.pieces >= 4) {
         state.pieces -= 4;
         addHeart(world);

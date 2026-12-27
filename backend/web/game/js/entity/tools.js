@@ -124,7 +124,7 @@ class Cymbal extends Entity {
     const { world, props } = this;
     const { player } = world;
     if (!this.back) {
-      this.speed -= 0.1;
+      this.speed -= 0.062; // about 6.5 tiles
       const bump = world.move(this, props.dx * this.speed, props.dy * this.speed);
       if (bump.x || bump.y) {
         world.sound("cymbal_hit");

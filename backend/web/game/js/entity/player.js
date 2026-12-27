@@ -175,7 +175,7 @@ export class Player extends Actor {
   /** When a corner is in the way, move around it instead of stopping. */
   #slideAround(wish, pace, bump) {
     for (const [axis, other, size] of [["x", "y", "h"], ["y", "x", "w"]]) {
-      if (!bump[axis] || wish[other] || bump[axis] instanceof Actor) continue;
+      if (!bump[axis] || wish[other] || bump[axis].team === "foe") continue;
       const ahead = Math.sign(wish[axis]) * 2;
       for (const side of [-1, 1]) {
         for (let shift = 1; shift <= 7; shift++) {

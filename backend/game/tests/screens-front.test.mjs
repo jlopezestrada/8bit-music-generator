@@ -45,6 +45,7 @@ test("percent goes from 0 to 100", () => {
   });
   for (let i = 1; i <= 30; i++) state.flags[`cricket:${i}`] = true;
   state.flags.won = true;
+  state.stats.pieces = 28;
   assert.equal(piecesFound(state), 28);
   const { done, all } = questsDone(state);
   assert.ok(percent(state) >= 93);

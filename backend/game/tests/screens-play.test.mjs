@@ -61,7 +61,11 @@ test("an empty menu works too", async () => {
   for (const page of PAGES) {
     assert.equal(sim.game.scene.pageName, page);
     for (const button of ["up", "down", "attack", "tool"]) sim.tap(button, 2);
-    if (sim.game.scene.name !== "menu") sim.game.closeScene(null); // the options
+    if (sim.game.scene.name === "options") sim.game.closeScene(null);
+    if (sim.game.scene.name === "play") { // Tick had a hint
+      sim.talk();
+      sim.tap("menu", 12);
+    }
     if (page === "gear") break;
     sim.game.scene.show(PAGES.indexOf(page) + 1);
     sim.wait(16);

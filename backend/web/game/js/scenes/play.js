@@ -25,6 +25,7 @@ class PlayScene extends Scene {
 
   leave() {
     for (const stop of this.stopListening) stop();
+    this.game.audio.muffle(false);
     this.game.world = null;
   }
 

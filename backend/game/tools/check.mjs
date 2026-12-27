@@ -19,7 +19,7 @@ import { missingAudio } from "../../web/game/js/core/sound.js";
 import { SONGS } from "../../web/game/js/data/songs.js";
 import { textWidth } from "../../web/game/js/gfx/font.js";
 
-const FLOATING = new Set(["prop", "door", "warp", "doorway", "trigger", "platform", "falling", "decor", "sign", "torch", "jet"]);
+const FLOATING = new Set(["prop", "door", "warp", "doorway", "trigger", "platform", "falling", "decor", "sign", "torch", "jet", "gear", "ghost_wall", "story_gear"]);
 
 export function checkMap(id) {
   const errors = [];

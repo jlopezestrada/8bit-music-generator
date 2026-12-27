@@ -44,6 +44,11 @@ export class Sound {
     return known(SONGS, id) ? this.audio.music.jingle(id) : 0;
   }
 
+  /** End the jingle that sounds now. */
+  hushJingle(fade) {
+    this.audio.music.hushJingle?.(fade);
+  }
+
   /** Make the music sound as if it came from the next room, for menus. */
   muffle(on) {
     this.audio.music.muffle(on);

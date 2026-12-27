@@ -25,6 +25,18 @@
       <button type="button" data-button="attack">A</button>
     </div>
   </div>
+  <dialog id="prompt" aria-labelledby="prompt-title">
+    <form method="dialog">
+      <h2 id="prompt-title"></h2>
+      <p></p>
+      <textarea rows="6" spellcheck="false" autocomplete="off" aria-labelledby="prompt-title"></textarea>
+      <menu>
+        <button type="button" value="copy">Copy</button>
+        <button type="submit" value="cancel">Close</button>
+        <button type="submit" value="ok">OK</button>
+      </menu>
+    </form>
+  </dialog>
   <script src="js/main.js" type="module"></script>
 </body>
 </html>

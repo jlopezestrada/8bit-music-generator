@@ -224,7 +224,7 @@ class Crystal extends Entity {
     this.solid = true;
     this.signal = props.signal ?? `switch:${props.id}`;
     this.keep = true;
-    this.on = Boolean(props.flag && check(world, props.flag)) || Boolean(world.signals.get(this.signal.startsWith("map:") ? this.signal : `${world.room?.id}/${this.signal}`));
+    this.on = Boolean(props.flag && check(world, props.flag)) || this.#isLit();
     this.rest = 0;
     this.ticksLeft = 0;
     this.light = { r: 26, strength: 0.6 };
@@ -234,8 +234,13 @@ class Crystal extends Entity {
     if (this.on) this.world.signal(this.signal, true);
   }
 
+  #isLit() {
+    return Boolean(this.world.signals.get(this.signal.startsWith("map:") ? this.signal : `${this.world.room?.id}/${this.signal}`));
+  }
+
   onHit(hit) {
     if (hit.team !== "hero" || this.rest > 0) return false;
+    this.on = this.#isLit(); // another crystal can share the signal
     if (this.on && !this.props.toggle && !this.props.time) return true;
     this.rest = 24;
     this.set(!this.on || Boolean(this.props.time));
@@ -253,6 +258,7 @@ class Crystal extends Entity {
 
   tick() {
     if (this.rest > 0) this.rest--;
+    if (this.age % 8 === 0 && !this.ticksLeft) this.on = this.#isLit();
     if (this.ticksLeft > 0) {
       this.ticksLeft--;
       if (this.ticksLeft % 30 === 0) this.world.sound("count", { volume: this.ticksLeft < 120 ? 0.7 : 0.35 });
@@ -428,7 +434,7 @@ export class Block extends Entity {
   }
 
   #blocked(x, y) {
-    const probe = { mover: "walk", w: 14, h: 14, falls: true, overlaps: () => false };
+    const probe = { mover: "walk", w: 14, h: 14, falls: true, swims: true, overlaps: () => false };
     const wall = this.world.blocks(Object.assign(probe, { solid: false }), this.x + x * TILE, this.y + y * TILE);
     if (wall && wall !== this) return true;
     return this.world.foes.some((foe) => foe.touches({ x: this.left + x * TILE, y: this.top + y * TILE, w: 16, h: 16 }));

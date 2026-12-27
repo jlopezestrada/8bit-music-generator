@@ -27,7 +27,7 @@ for (const file of values.file) {
   await import(`../../web/game/js/sprites/${file}.js`);
   names = [...names, ...spriteNames().filter((name) => !before.has(name))];
 }
-if (positionals.length || !values.file.length) await import("../../web/game/js/sprites/index.js");
+if (positionals.length || !values.file.length) await import("../../web/game/js/game.js"); // all of them, also those of regions and guardians
 if (!names.length) names = spriteNames();
 
 const width = Number(values.width);
