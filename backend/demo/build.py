@@ -3,7 +3,9 @@ Builds the public demo: the web player with the generator inside, so it needs no
 
 Run it with "python -m demo.build" in the backend folder.
 """
+import hashlib
 import json
+import re
 import shutil
 from importlib.util import find_spec
 from pathlib import Path
@@ -40,6 +42,28 @@ def build(site: Path = SITE_DIR):
             folder = Path(find_spec(package).submodule_search_locations[0])
             for path in sorted(folder.rglob("*.py")):
                 archive.write(path, Path(package) / path.relative_to(folder))
+
+    _write_service_worker(site)
+
+def _write_service_worker(site: Path):
+    """
+    Write the script that keeps the demo in the browser, with the list of its files. The game
+    is not in the list because it is large, so only those who open it keep it.
+    """
+    paths = [path for path in sorted(site.rglob("*")) if path.is_file() and path.relative_to(site).parts[0] != "game"]
+    version = hashlib.sha256()
+    for path in paths:
+        # The ZIP file has the time of each file inside, which changes in every copy of the code.
+        version.update(path.read_bytes() if path.suffix != ".zip" else _contents(path))
+    files = ["./", *(path.relative_to(site).as_posix() for path in paths)]
+    script = (DEMO_DIR / "sw.js").read_text()
+    for name, value in (("VERSION", version.hexdigest()[:12]), ("FILES", files)):
+        script = re.sub(rf"^const {name} = .*;$", lambda _: f"const {name} = {json.dumps(value)};", script, count=1, flags=re.M)
+    (site / "sw.js").write_text(script)
+
+def _contents(path: Path) -> bytes:
+    with ZipFile(path) as archive:
+        return b"".join(archive.read(name) for name in archive.namelist())
 
 if __name__ == "__main__":
     build()

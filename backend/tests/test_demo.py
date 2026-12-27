@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from io import BytesIO
@@ -161,6 +162,14 @@ def test_build(tmp_path):
     for name in ("index.html", "effects.html", "app.js", "effects.js", "sections.js", "worker.js", "mp3.js", "options.json"):
         assert (site / name).exists()
     assert "/songs" not in (site / "generator.js").read_text() # it does not use the API
+
+    script = (site / "sw.js").read_text() # keeps the files for when there is no connection
+    files = json.loads(re.search(r"^const FILES = (.*);$", script, re.M)[1])
+    assert {"./", "index.html", "python.zip", "options.json", "icons/icon-192.png"} <= set(files)
+    assert "sw.js" not in files and not any(name.startswith("game/") for name in files)
+    assert all((site / name).exists() for name in files)
+    build(site)
+    assert (site / "sw.js").read_text() == script # the same code keeps the same version
 
     with ZipFile(site / "python.zip") as archive:
         archive.extractall(tmp_path / "python")

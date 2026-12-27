@@ -5,6 +5,8 @@ Python-based 8-bit music generator. It composes quick tunes, and longer pieces f
 
 The public demo at https://jlopezestrada.github.io/8bit-music-generator/ is the web player with the generator inside, so songs and effects are made in your browser and nothing is sent to a server. The first song downloads about 9 MB of Python from jsDelivr. The demo makes pieces of up to 3 minutes. For longer ones, run the generator on your computer as shown below.
 
+After the first visit, the demo also works without a connection. To have it as an app with its own icon, use **Install** in the address bar of Chrome or Edge, or **Add to Home Screen** in the share menu of an iPhone or iPad.
+
 ## Use the web player
 
 With Docker:
