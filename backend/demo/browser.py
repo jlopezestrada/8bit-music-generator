@@ -12,6 +12,7 @@ from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import SOUNDS, WRITERS, mute, write_songs
 from app.jingles import JINGLES, make_jingle
 from app.listener import HeardNote, arrange, hear
+from app.loops import loop_points, loop_seconds, mark_ogg
 from app.midi_reader import read_midi
 from app.song import Song
 from app.soundtrack import plan_soundtrack
@@ -87,7 +88,7 @@ def _describe(song: Song, sound: str, muted: list) -> dict:
     """
     Keep a song, and describe it with its ID, its sound and its length.
     """
-    return {"song_id": _add(song, sound, muted), "sound": sound, "seconds": song.seconds, **asdict(song)}
+    return {"song_id": _add(song, sound, muted), "sound": sound, "seconds": song.seconds, "loop": loop_seconds(song), **asdict(song)}
 
 def make_versions(params: str) -> str:
     """
@@ -146,6 +147,21 @@ def make_file(song_id: int, extension: str) -> memoryview:
     file = BytesIO()
     WRITERS[f".{extension}"](song, file, sound)
     return file.getbuffer()
+
+def finish_ogg(song_id: int, contents: bytes) -> memoryview:
+    """
+    Say in the OGG file of a song, which the page encodes, where its loop starts.
+
+    Args:
+        song_id (int): ID of the song, from make_song.
+        contents (bytes): Contents of the file.
+
+    Returns:
+        memoryview: Contents of the finished file.
+    """
+    song, _ = songs[song_id]
+    contents = bytes(contents)
+    return memoryview(mark_ogg(contents, *loop_points(song)) if song.loop_from else contents)
 
 def make_jingle_file(kind: str, params: str, extension: str) -> memoryview:
     """

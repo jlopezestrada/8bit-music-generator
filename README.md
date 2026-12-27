@@ -44,6 +44,8 @@ The buttons under **Instruments** switch each instrument on and off, for example
 
 The address of the page always brings back the song on screen, with the same instruments and your changes to the melody.
 
+For a game, a loop can have an intro that plays only once. In **Your own order**, start with an intro, remove the ending, and choose **Play the intro only once, and repeat the rest**. The files say where the loop starts, so many game engines repeat them well without any setting: WAV files have it in their `smpl` part, which Godot can read, and OGG files in the `LOOPSTART` and `LOOPLENGTH` comments that RPG Maker uses. MP3 files have no place for it.
+
 **Surprise me** makes a song in any style and sound. **Save** keeps a song in the list of saved songs, which stays in your browser for the next visits.
 
 **Radio** plays new songs one after another, without end, with the animations. Choose the styles and sounds that can play, or a group such as **To relax**, and leave it on while you study or draw. You can save the songs that you like, or open them in the player.

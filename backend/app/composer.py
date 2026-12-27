@@ -68,6 +68,7 @@ def compose_song(
     chords: list[int] | None = None,
     swing: int | None = None,
     levels: dict[str, int] | None = None,
+    intro_once: bool = False,
 ) -> Song:
     """
     Compose a song. The same arguments and seed always give the same song.
@@ -100,6 +101,8 @@ def compose_song(
             beat is twice as long as the second one. The style's own by default.
         levels (dict[str, int] | None): Volume of some instruments, as a percentage of
             their usual one, such as {"bass": 150}.
+        intro_once (bool): Whether to play the intro only the first time, and repeat the
+            rest. It needs sections with an intro and without an ending.
 
     Returns:
         Song: The composed song.
@@ -129,6 +132,9 @@ def compose_song(
     for name, level in (levels or {}).items():
         if name not in PARTS or not MIN_LEVEL <= level <= MAX_LEVEL:
             raise ValueError(f"levels must be from {MIN_LEVEL} to {MAX_LEVEL} for {', '.join(PARTS)}")
+
+    if intro_once and (not sections or len(sections) < 2 or sections[0] != "intro" or sections[-1] == "ending"):
+        raise ValueError("intro_once must be used with sections that start with an intro and have no ending")
 
     if seed is None:
         seed = random.randint(0, MAX_SEED)
@@ -163,6 +169,7 @@ def compose_song(
         sections=parts,
         melody=melody if melody != style else None,
         levels={name: level / 100 for name, level in (levels or {}).items() if level != 100},
+        loop_from=1 if intro_once else 0,
     )
 
 def compose_versions(style: str = "adventure", melody: str | None = None, seed: int | None = None, **options) -> dict[str, Song]:

@@ -66,6 +66,10 @@ def _song_track(song: Song) -> MidiTrack:
     for section in song.sections:
         events.append((start, MetaMessage("marker", text=section.name)))
         start += round(section.beats * TICKS_PER_BEAT)
+        if song.loop_from and section is song.sections[song.loop_from - 1]: # as some game engines look for it
+            events.append((start, MetaMessage("marker", text="loopStart")))
+    if song.loop_from:
+        events.append((start, MetaMessage("marker", text="loopEnd")))
     return _track(f"{song.style} {song.seed}", events, length=start)
 
 def time_signature(beats: float) -> MetaMessage:

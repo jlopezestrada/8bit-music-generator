@@ -1,6 +1,7 @@
 // The animated scenes of the player, and the videos of them.
 
 import { $, download } from "./page.js";
+import { beatAt } from "./roll.js";
 import { drawScene, prepareScene } from "./scenes.js";
 import { makeVideo } from "./video.js";
 
@@ -70,7 +71,7 @@ export class Stage {
     this.#info = info;
     $("views").hidden = false;
     $("roll").hidden = this.#view !== NOTES;
-    $("video-times-field").hidden = !info.isLoop;
+    $("video-times-field").hidden = !this.#canRepeat;
   }
 
   load(sections, tracks) {
@@ -94,6 +95,11 @@ export class Stage {
     drawScene(canvas, this.#view, this.#getSong(), beat);
   }
 
+  // A loop with an intro would play it again.
+  get #canRepeat() {
+    return this.#info.isLoop && !this.#info.song.loop?.[0];
+  }
+
   #getSong() {
     const tracks = this.#tracks.filter((track) => !this.#muted.includes(track));
     return this.#song ??= prepareScene(this.#sections, tracks, this.#info.song.style);
@@ -110,8 +116,8 @@ export class Stage {
     await download($("make-video"), `${file}-${scene}${shape === "tall" ? "-tall" : ""}.mp4`, () => makeVideo({
       audio, scene, title, shape, isLoop,
       song: this.#getSong(),
-      tempo: song.tempo,
-      times: isLoop ? Number($("video-times").value) : 1,
+      beatAt: (time) => beatAt(time, song),
+      times: this.#canRepeat ? Number($("video-times").value) : 1,
       signal: stop.signal,
       onProgress: (part) => { text.textContent = `${Math.round(part * 100)}%`; },
     }));

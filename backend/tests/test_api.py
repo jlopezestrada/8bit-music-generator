@@ -379,3 +379,17 @@ def test_wrong_melodies(client):
     ]:
         assert response.status_code == 422
         assert response.json()["detail"][0]["msg"].startswith(message)
+
+def test_loop_with_an_intro(client):
+    """
+    Test that a song says which part of its audio repeats, in the response and in its files.
+    """
+    song = client.post("/songs", json={"seed": 2, "sections": ["intro", "theme"], "intro_once": True, "tempo": 120}).json()
+    start, end = song["loop"]
+    assert end - start == pytest.approx(16) # 8 bars
+    assert end > song["seconds"] == 24
+    assert b"LOOPSTART=%d" % round(start * 44100) in client.get(song["ogg_url"]).content
+
+    assert client.post("/songs", json={"seed": 2, "tempo": 120}).json()["loop"] == [0, 32]
+    assert client.post("/songs", json={"seed": 2, "seconds": 40}).json()["loop"] is None
+    assert client.post("/songs", json={"seed": 2, "intro_once": True}).status_code == 422

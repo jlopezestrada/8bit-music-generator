@@ -10,16 +10,19 @@ export class Player {
   #startedAt = 0;
   #pausedAt = 0;
   #loop = true;
+  #loopFrom = 0; // seconds where it starts again
   #url;
 
   constructor() {
     this.#audio.addEventListener("ended", () => this.onEnd());
   }
 
-  async load(blob, { gapless, loop }) {
+  // A song that is gapless can start again from another point than the beginning, in seconds.
+  async load(blob, { gapless, loop, loopFrom = 0 }) {
     this.pause();
     this.#pausedAt = 0;
     this.#loop = loop;
+    this.#loopFrom = loopFrom;
     this.#buffer = undefined;
     URL.revokeObjectURL(this.#url);
     this.#url = undefined;
@@ -50,7 +53,8 @@ export class Player {
     if (!this.#buffer) return this.#url ? this.#audio.currentTime : 0;
     if (!this.#source) return this.#pausedAt;
     const played = Math.max(0, this.#context.currentTime - this.#startedAt);
-    return this.#loop ? played % this.duration : Math.min(played, this.duration);
+    if (played < this.duration) return played;
+    return this.#loop ? this.#loopFrom + (played - this.#loopFrom) % (this.duration - this.#loopFrom) : this.duration;
   }
 
   async play() {
@@ -102,6 +106,8 @@ export class Player {
     const source = this.#context.createBufferSource();
     source.buffer = this.#buffer;
     source.loop = this.#loop;
+    source.loopStart = this.#loopFrom;
+    source.loopEnd = this.duration;
     source.connect(this.#context.destination);
     source.onended = () => {
       if (this.#source !== source) return;

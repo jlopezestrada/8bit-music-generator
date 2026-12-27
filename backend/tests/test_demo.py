@@ -6,17 +6,20 @@ from zipfile import ZipFile
 
 import pytest
 
+from app.audio import AUDIO_WRITERS
 from app.classics import classic_midi
 from app.composer import compose_song
 from app.effects import EFFECTS, make_effect, write_effect
-from app.export import WRITERS
+from app.export import SOUNDS, WRITERS
 from app.jingles import JINGLES, make_jingle
 from app.listener import arrange, hear
+from app.loops import loop_seconds, render_with_intro
 from app.midi_reader import read_midi
 from app.soundtrack import plan_soundtrack
 from demo.browser import (
     arrange_melody,
     convert_midi,
+    finish_ogg,
     hear_melody,
     make_classic,
     make_effect_file,
@@ -69,6 +72,22 @@ def test_demo_converts_midi_files():
     assert bytes(make_file(song["song_id"], "mid")) == file.getvalue()
     assert (song["key"], song["sound"], song["is_cut"]) == ("C", "arcade", False)
     assert [voice["role"] for voice in song["voices"]] == ["lead", "bass"]
+
+def test_demo_marks_loops():
+    """
+    Test that the demo adds the loop to an OGG file that the page encodes, as the API does.
+    """
+    song = json.loads(make_song('{"seed": 2, "sections": ["intro", "theme"], "intro_once": true}'))
+    file = BytesIO()
+    written = compose_song(seed=2, sections=["intro", "theme"], intro_once=True)
+    WRITERS[".ogg"](written, file, "8bit")
+    encoded = BytesIO()
+    AUDIO_WRITERS[".ogg"](render_with_intro(written, SOUNDS["8bit"].render), encoded)
+    assert song["loop"] == list(loop_seconds(written))
+    marked = bytes(finish_ogg(song["song_id"], encoded.getvalue()))
+    assert b"LOOPSTART=" in marked
+    assert len(marked) == len(file.getvalue())
+    assert bytes(finish_ogg(json.loads(make_song('{"seed": 2}'))["song_id"], b"same")) == b"same"
 
 def test_demo_listens_to_melodies():
     """
