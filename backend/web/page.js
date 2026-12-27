@@ -67,9 +67,9 @@ export async function copyLink() {
   setTimeout(() => { $("share").textContent = "Copy link"; }, 2500);
 }
 
-// Makes a card to choose an option.
-export function choice(name, value, label, details) {
-  const input = Object.assign(document.createElement("input"), { type: "radio", name, value });
+// Makes a card to choose an option, or several with the type "checkbox".
+export function choice(name, value, label, details, type = "radio") {
+  const input = Object.assign(document.createElement("input"), { type, name, value });
   const text = document.createElement("span");
   text.append(
     Object.assign(document.createElement("b"), { textContent: label }),

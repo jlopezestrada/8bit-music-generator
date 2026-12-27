@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Radio – 8-bit music generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23c9372c' d='M3 0h4v2H4v4H3z'/><path fill='%2322242b' d='M1 5h3v3H1z'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>8-bit music generator</h1>
+    <nav>
+      <a href="index.html">Songs</a>
+      <a href="own.html">Your melody</a>
+      <a href="radio.html" aria-current="page">Radio</a>
+      <a href="soundtrack.html">Soundtrack</a>
+      <a href="jingles.html">Jingles</a>
+      <a href="effects.html">Sound effects</a>
+      <a href="convert.html">MIDI files</a>
+      <a id="link"></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="screen" aria-label="Radio">
+      <div class="title">
+        <h2 id="song-title">Music that never ends</h2>
+        <p id="song-details" role="status">Each song is new. Press Play, and leave it on while you play, study or draw.</p>
+      </div>
+      <canvas id="scene" class="scene" role="img" aria-label="Animation of the song"></canvas>
+      <progress id="progress" class="progress" max="1" value="0" aria-label="Position in the song"></progress>
+      <div class="transport">
+        <button id="play" type="button" class="play">Play</button>
+        <button id="next" type="button" class="action" disabled>Next song</button>
+        <output id="next-text" class="next-text"></output>
+        <span class="actions">
+          <button id="save" type="button" class="action" disabled>☆ Save</button>
+          <a id="open" class="action" hidden>Open in the player</a>
+          <button id="whole-screen" type="button" class="action">Full screen</button>
+        </span>
+      </div>
+    </section>
+
+    <form id="form">
+      <p id="status" role="status"></p>
+      <fieldset>
+        <legend>Styles that can play</legend>
+        <div class="presets" role="group" aria-label="Groups of styles">
+          <button type="button" value="all">All of them</button>
+          <button type="button" value="calm,ambient,sad,wonder,waltz,jazz">To relax</button>
+          <button type="button" value="adventure,playful,journey,island,western,victory">To play</button>
+          <button type="button" value="battle,boss,dance,mystery">With energy</button>
+        </div>
+        <div id="styles" class="choices styles"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sounds that can play</legend>
+        <div id="sounds" class="choices sounds"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Each song</legend>
+        <label class="slider"><span>Lasts about <output id="seconds-text"></output></span> <input id="seconds" type="range" min="30" max="180" step="10" value="80"></label>
+        <label class="slider"><span>Animation</span> <select id="view"><option value="">A different one each time</option><option value="run">Run</option><option value="space">Space</option><option value="city">City</option></select></label>
+      </fieldset>
+    </form>
+  </main>
+
+  <script src="radio.js" type="module"></script>
+</body>
+</html>
