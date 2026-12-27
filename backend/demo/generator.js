@@ -3,6 +3,8 @@
 export const headerLink = { text: "Source code", href: "https://github.com/jlopezestrada/8bit-music-generator" };
 export const slowText = "Still working. The first time takes longer, and so do long pieces…";
 
+navigator.serviceWorker?.register("sw.js").catch(() => {}); // without it, the demo only needs a connection
+
 const worker = new Worker("worker.js", { type: "module" });
 const waiting = new Map(); // the calls without an answer yet, by their number
 let calls = 0;

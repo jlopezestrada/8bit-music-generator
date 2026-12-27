@@ -1,0 +1,19 @@
+{
+  "name": "8-bit music generator",
+  "short_name": "8-bit music",
+  "description": "Songs, jingles and sound effects for games, made by themselves or from your own melody",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e4e1d9",
+  "theme_color": "#e4e1d9",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Radio", "url": "radio.html" },
+    { "name": "Your melody", "url": "own.html" }
+  ]
+}

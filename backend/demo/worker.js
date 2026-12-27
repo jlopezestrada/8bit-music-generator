@@ -3,8 +3,10 @@
 
 import { firstFrame } from "./mp3.js";
 
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
-const ENCODERS = "https://cdn.jsdelivr.net/npm/wasm-media-encoders@0.7.0";
+const CDN = "https://cdn.jsdelivr.net/";
+const PYODIDE = `${CDN}pyodide/v314.0.8/full/pyodide.mjs`;
+const ENCODERS = `${CDN}npm/wasm-media-encoders@0.7.0`;
+const ENCODER_FILES = ["dist/esnext/index.mjs", "wasm/mp3.wasm", "wasm/ogg.wasm"].map((name) => `${ENCODERS}/${name}`);
 const TYPES = { wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", mid: "audio/midi", zip: "application/zip" };
 const QUALITY = {
   mp3: 2, // from 0, the best, to 9
@@ -32,7 +34,20 @@ async function start() {
   const { loadPyodide } = await import(PYODIDE);
   const [python, code] = await Promise.all([loadPyodide({ packages: ["numpy"] }), fetch("python.zip")]);
   python.unpackArchive(await code.arrayBuffer(), "zip");
+  keepLibraries();
   return { browser: python.pyimport("demo.browser"), toPy: python.toPy };
+}
+
+// Keeps the libraries where sw.js looks for them, because sw.js does not see the downloads of
+// the first visit. The browser still has those, so only the encoders are downloaded here.
+async function keepLibraries() {
+  try {
+    const cache = await caches.open("libraries");
+    const used = performance.getEntriesByType("resource").map(({ name }) => name);
+    for (const address of new Set([...used, ...ENCODER_FILES])) {
+      if (address.startsWith(CDN) && !await cache.match(address)) await cache.add(address);
+    }
+  } catch { /* the demo works, but only with a connection */ }
 }
 
 async function downloaded(promise) {
