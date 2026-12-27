@@ -26,6 +26,8 @@ def main(args: list | None = None):
     parser.add_argument("--seconds", type=int, help="approximate length of a full piece, instead of a short loop")
     parser.add_argument("--sections", nargs="+", metavar="SECTION",
                         help="intro, theme, episode-1, episode-2... and ending, to choose them instead of the length")
+    parser.add_argument("--intro-once", action="store_true",
+                        help="repeat what comes after the intro, for --sections that start with it and have no ending")
     parser.add_argument("--seed", type=int, help="repeat a song by giving the same seed and options")
     parser.add_argument("--melody", choices=STYLES,
                         help="style of another song with the same seed, to make a version of it with the same melody")

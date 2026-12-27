@@ -25,6 +25,7 @@ from app.export import WRITERS, mute, save_song, write_songs
 from app.generator import generate_melody
 from app.jingles import JINGLES, make_jingle
 from app.listener import HeardNote, arrange, hear
+from app.loops import loop_seconds
 from app.midi_reader import read_midi
 from app.options import list_options
 from app.song import Song
@@ -219,6 +220,7 @@ def _save(song: Song, played: Song, sound: str, muted: list[str]) -> dict:
         "scale": song.scale,
         "tempo": song.tempo,
         "seconds": round(song.seconds, 2),
+        "loop": loop_seconds(song),
         "sections": [SectionSummary(name=section.name, chords=section.chords) for section in song.sections],
         "wav_url": f"/songs/{song_id}.wav",
         "score_url": f"/songs/{song_id}.json",

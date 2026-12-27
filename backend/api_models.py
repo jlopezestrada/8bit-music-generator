@@ -74,6 +74,11 @@ class SongRequest(BaseModel):
     levels: dict[Literal[*PARTS], Annotated[int, Field(ge=MIN_LEVEL, le=MAX_LEVEL)]] = Field(
         default={}, examples=[{"bass": 150}], description="Volume of some instruments, as a percentage of the usual one"
     )
+    intro_once: bool = Field(
+        default=False,
+        description="Play the intro only once, and repeat the rest. It needs sections that start with an intro and have "
+        "no ending. The WAV and OGG files say where the loop starts"
+    )
 
 class NoteHeard(BaseModel):
     start: float = Field(ge=0, description="Seconds from the start of the recording")
@@ -112,6 +117,10 @@ class SavedSong(BaseModel):
     scale: str
     tempo: int
     seconds: float
+    loop: tuple[float, float] | None = Field(
+        description="Start and end in seconds of the part of the audio that repeats, or null for a piece with an ending. "
+        "After an intro, the audio goes on for some bars past the end of the song, so that the echo has no gap"
+    )
     sections: list[SectionSummary]
     wav_url: str
     score_url: str

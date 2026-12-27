@@ -46,6 +46,19 @@ class Section:
     def beats(self) -> float:
         return len(self.chords) * self.beats_per_bar
 
+    def first_bars(self, bars: int) -> "Section":
+        """
+        Copy the section with only its first bars.
+        """
+        tracks = {}
+        for name, notes in self.tracks.items():
+            left, tracks[name] = bars * self.beats_per_bar, []
+            for note in notes:
+                if left > 0:
+                    tracks[name].append(Note(note.pitch, min(note.beats, left)))
+                left -= note.beats
+        return replace(self, chords=self.chords[:bars], tracks=tracks, lead_bars=self.lead_bars[:bars])
+
     def timeline(self, track: str, samples_per_beat: float) -> Iterator[tuple[int, str, int]]:
         """
         List the start, pitch and length of the notes of a track, in samples.
@@ -94,6 +107,7 @@ class Song:
     sections: list[Section]
     melody: str | None = None # style that the melody comes from, if it is another one
     levels: dict[str, float] = field(default_factory=dict) # volume of the instruments that changed, from PARTS
+    loop_from: int = 0 # place of the section where a loop starts again, to play what comes before only once
 
     @property
     def is_loop(self) -> bool:

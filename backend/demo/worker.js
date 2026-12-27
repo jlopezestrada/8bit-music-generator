@@ -65,8 +65,13 @@ function getClassic({ browser }, name) {
   return toBlob(run(() => browser.make_classic(name)), "mid");
 }
 
-async function makeFile({ browser }, songId, extension) {
-  if (extension in QUALITY) return encode(readFile(browser, songId, "wav"), extension);
+async function makeFile({ browser, toPy }, songId, extension) {
+  if (extension in QUALITY) {
+    const file = await encode(readFile(browser, songId, "wav"), extension);
+    if (extension !== "ogg") return file;
+    const contents = toPy(new Uint8Array(await file.arrayBuffer()));
+    return toBlob(run(() => browser.finish_ogg(songId, contents)), extension);
+  }
   return readFile(browser, songId, extension);
 }
 
@@ -78,12 +83,13 @@ function readFile(browser, songId, extension) {
 }
 
 // Makes one version at a time, because the sound of all of them could need too much memory.
-async function makeVersions({ browser, toPy }, params) {
+async function makeVersions(generator, params) {
+  const { browser, toPy } = generator;
   const versions = JSON.parse(run(() => browser.make_versions(JSON.stringify(params))));
   const names = Object.keys(versions).map((style) => `${style}.ogg`);
   const files = [];
   for (const songId of Object.values(versions)) {
-    const file = await encode(readFile(browser, songId, "wav"), "ogg");
+    const file = await makeFile(generator, songId, "ogg");
     files.push(new Uint8Array(await file.arrayBuffer()));
   }
   return toBlob(run(() => browser.make_zip(toPy(names), toPy(files))), "zip");
@@ -137,7 +143,7 @@ async function encode(wav, extension) {
   const data = await wav.arrayBuffer();
   const header = new DataView(data);
   const channels = header.getUint16(22, true);
-  const samples = new Int16Array(data, WAV_HEADER);
+  const samples = new Int16Array(data, WAV_HEADER, header.getUint32(WAV_HEADER - 4, true) / 2); // a loop has more after them
   encoder.configure({ sampleRate: header.getUint32(24, true), channels, vbrQuality: QUALITY[extension] });
 
   const encoded = [];

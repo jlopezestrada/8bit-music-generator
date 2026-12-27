@@ -3,7 +3,7 @@
 
 import { $, clock } from "./page.js";
 import { Player } from "./player.js";
-import { Roll } from "./roll.js";
+import { Roll, beatAt } from "./roll.js";
 import { Stage } from "./stage.js";
 
 const MAX_WHOLE = 64; // beats of the longest song that is drawn whole
@@ -24,7 +24,7 @@ export class Screen {
   focus; // the section to draw while it is edited, instead of the one that plays
   #stage = new Stage(() => this.draw());
   #audio;
-  #tempo;
+  #song;
   #drawnTime;
 
   constructor() {
@@ -41,7 +41,9 @@ export class Screen {
 
   // Gets a song ready to play, from a number of seconds.
   async load(song, audio, position) {
-    await this.player.load(audio, { gapless: isLoop(song) && song.seconds <= MAX_GAPLESS, loop: $("loop").checked });
+    const loopFrom = song.loop?.[0] ?? 0;
+    const gapless = isLoop(song) && (song.seconds <= MAX_GAPLESS || loopFrom > 0);
+    await this.player.load(audio, { gapless, loop: $("loop").checked, loopFrom });
     this.#audio = audio;
     this.player.seek(position);
   }
@@ -55,11 +57,11 @@ export class Screen {
       beat += section.chords.length * section.beats_per_bar;
       return { ...section, start, end: beat };
     });
-    this.#tempo = song.tempo;
+    this.#song = song;
     this.focus = undefined;
     this.#stage.show({ song, audio: this.#audio, title, file, isLoop: isLoop(song) });
     this.redraw(tracks);
-    $("seek").max = this.player.duration;
+    $("seek").max = this.duration;
     $("player").hidden = false;
     $("sections").replaceChildren(...this.sections.map((section) => {
       const element = document.createElement("div");
@@ -93,7 +95,16 @@ export class Screen {
   }
 
   get beat() {
-    return Math.min(this.player.time * this.#tempo / 60, this.sections.at(-1).end);
+    return Math.min(beatAt(this.player.time, this.#song), this.sections.at(-1).end);
+  }
+
+  // The seconds of the song that have played, and all those that it has.
+  get position() {
+    return beatAt(this.player.time, this.#song) * 60 / this.#song.tempo;
+  }
+
+  get duration() {
+    return this.#song.loop?.[0] ? this.#song.seconds : this.player.duration;
   }
 
   async #toggle() {
@@ -105,8 +116,8 @@ export class Screen {
     if (!this.sections.length) return;
     const { player } = this;
     $("play").textContent = player.playing ? "Pause" : "Play";
-    $("time").value = `${clock(player.time)} / ${clock(player.duration)}`;
-    if (document.activeElement !== $("seek") || player.playing) $("seek").value = player.time;
+    $("time").value = `${clock(this.position)} / ${clock(this.duration)}`;
+    if (document.activeElement !== $("seek") || player.playing) $("seek").value = this.position;
     if (player.time !== this.#drawnTime) this.draw();
   }
 

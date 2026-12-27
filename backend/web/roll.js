@@ -115,6 +115,13 @@ export class Roll {
   }
 }
 
+// Get the beat that plays at a time of the audio of a song. After an intro that plays only
+// once, the audio goes on for a bit past the end, with the start of the part that repeats.
+export function beatAt(time, { tempo, seconds, loop }) {
+  const past = loop?.[0] ? time - seconds : 0;
+  return (past > 0 ? loop[0] - loop[1] + seconds + past : time) * tempo / 60;
+}
+
 // Get the notes of a track of a section, with the beats where they start and end.
 export function placeNotes(section, track) {
   let beat = section.start;

@@ -126,7 +126,7 @@ async function convert() {
     if (id !== latestRequest) return;
     const isNew = current?.source !== opened;
     const play = isNew || screen.player.playing;
-    await screen.load(song, audio, isNew ? 0 : screen.player.time * current.song.tempo / song.tempo);
+    await screen.load(song, audio, isNew ? 0 : screen.position * current.song.tempo / song.tempo);
     if (play) await screen.player.play();
     if (id !== latestRequest) return;
     show(opened, song);

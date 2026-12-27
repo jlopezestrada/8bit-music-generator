@@ -9,7 +9,7 @@ import { SectionEditor } from "./sections.js";
 
 const EDIT_DELAY = 600; // milliseconds without changes before the song is made again
 const PARAMS = [
-  "style", "melody", "sound", "mute", "levels", "seconds", "sections", "key", "scale", "tempo", "swing", "seed", "chords", "edits",
+  "style", "melody", "sound", "mute", "levels", "seconds", "sections", "intro", "key", "scale", "tempo", "swing", "seed", "chords", "edits",
 ];
 const NUMBERS = ["seconds", "tempo", "swing", "seed"];
 const CHANGES = ["mute", "levels", "swing", "chords", "edits"]; // what someone changes in a song that is already made
@@ -128,6 +128,13 @@ function showLength() {
   const length = `${editor.bars} bars, about ${clock(editor.bars * barSeconds((slowest + fastest) / 2))} minutes.`;
   const end = editor.names.at(-1) === "ending" ? "Without the ending, it is a loop." : "It has no ending, so it is a loop.";
   $("sections-text").textContent = `${length} ${end}`;
+  $("intro-field").hidden = !canPlayIntroOnce();
+}
+
+// Whether the song on the form is a loop with an intro and something after it.
+function canPlayIntroOnce() {
+  const { names } = editor;
+  return selected("length") === "own" && names.length > 1 && names[0] === "intro" && names.at(-1) !== "ending";
 }
 
 // The range of the tempo of the next song.
@@ -142,6 +149,7 @@ function readForm() {
     sound: selected("sound"),
     seconds: selected("length") === "full" ? $("seconds").value : "",
     sections: selected("length") === "own" ? editor.names.join(",") : "",
+    intro: canPlayIntroOnce() && $("intro-once").checked ? "once" : "",
     key: $("key").value,
     scale: $("scale").value,
     tempo: $("tempo").value,
@@ -155,6 +163,7 @@ function fillForm(params) {
   if (params.seconds) $("seconds").value = params.seconds;
   if (params.sections || params.seconds) editor.names = current.sections.map(({ name }) => name.replace(" ", "-"));
   for (const name of ["key", "scale", "tempo"]) $(name).value = params[name] ?? "";
+  $("intro-once").checked = params.intro === "once";
   showLength();
 }
 
@@ -245,6 +254,8 @@ function requestFor(params) {
   request.levels = levelsIn(params);
   if (params.chords) request.chords = params.chords.split(",").map(Number);
   if (params.sections) request.sections = params.sections.split(",");
+  delete request.intro;
+  if (params.intro === "once") request.intro_once = true;
   if (params.edits) request.edits = readEdits(params.edits);
   return request;
 }
@@ -266,7 +277,7 @@ async function openLink() {
     if (id !== latestRequest) return;
 
     // Another request can arrive while this one loads, and it has to find the song playing.
-    const position = sameMelody ? player.time * current.song.tempo / song.tempo : 0;
+    const position = sameMelody ? screen.position * current.song.tempo / song.tempo : 0;
     const play = player.playing || !sameSong;
     await screen.load(song, audio, position);
     if (play) await player.play();
@@ -309,7 +320,7 @@ function showSong(params, song) {
 
   const details = [
     song.melody && `version of ${title(song.melody)}`, params.edits && "edited melody", params.chords && "your chords",
-    song.sections[0].swing && `swing ${Math.round(100 * song.sections[0].swing)}%`, `seed ${song.seed}`,
+    params.intro && "the intro plays once", song.sections[0].swing && `swing ${Math.round(100 * song.sections[0].swing)}%`, `seed ${song.seed}`,
   ].filter(Boolean);
   $("song-title").textContent = name;
   $("song-details").textContent =
@@ -406,7 +417,7 @@ function toggleEditor() {
   if (isEditing()) {
     screen.showNotes();
     $("roll").tabIndex = 0;
-    melody.select(player.time * current.song.tempo / 60);
+    melody.select(screen.beat);
   } else {
     $("roll").removeAttribute("tabindex");
   }

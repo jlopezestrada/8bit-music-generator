@@ -4,6 +4,7 @@ from collections.abc import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import partial
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryFile
 from typing import BinaryIO
@@ -18,6 +19,7 @@ from app.console import VOLUMES as CONSOLE_TRACKS
 from app.console import render_console
 from app.handheld import VOLUMES as HANDHELD_TRACKS
 from app.handheld import render_handheld
+from app.loops import loop_points, mark_ogg, mark_wav, render_with_intro
 from app.midi import song_to_midi
 from app.modern import CHANNELS as MODERN_TRACKS
 from app.modern import render_modern
@@ -68,7 +70,7 @@ def mute(song: Song, instruments: Collection[str], sound: str) -> Song:
 
 def write_audio(song: Song, file: BinaryIO, sound: str, extension: str = ".wav"):
     """
-    Write a song as audio.
+    Write a song as audio. The file of a loop says which part repeats, if its format can.
 
     Args:
         song (Song): Song to write.
@@ -76,7 +78,17 @@ def write_audio(song: Song, file: BinaryIO, sound: str, extension: str = ".wav")
         sound (str): Name of the sound, one of SOUNDS.
         extension (str): Format of the file, one of AUDIO_WRITERS.
     """
-    AUDIO_WRITERS[extension](SOUNDS[sound].render(song), file)
+    render = SOUNDS[sound].render
+    blocks = render_with_intro(song, render) if song.loop_from else render(song)
+    points = loop_points(song)
+    if extension == ".ogg" and song.loop_from:
+        contents = BytesIO()
+        AUDIO_WRITERS[extension](blocks, contents)
+        file.write(mark_ogg(contents.getvalue(), *points))
+        return
+    AUDIO_WRITERS[extension](blocks, file)
+    if extension == ".wav" and points:
+        mark_wav(file, *points)
 
 def write_midi(song: Song, file: BinaryIO, sound: str):
     """

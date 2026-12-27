@@ -267,6 +267,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .editor button:hover { border-color: var(--ink); }
 .editor button:disabled { opacity: 0.45; border-color: var(--line); cursor: not-allowed; }
 .editor p { margin: 10px 0 0; color: var(--muted); font-size: 0.875rem; }
+.editor .check { margin-top: 10px; }
 .section-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .section-list button { font-weight: 700; }
 .section-list [aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }

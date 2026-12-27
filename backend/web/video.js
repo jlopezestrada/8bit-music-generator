@@ -18,14 +18,15 @@ const SHAPES = { wide: [320, 180], tall: [180, 320] };
 
 // Returns an MP4 file. Its options are:
 // - audio: the WAV file of the song
-// - scene, song and tempo: what to draw, with the song that prepareScene gives
+// - scene and song: what to draw, with the song that prepareScene gives
+// - beatAt: a function that gives the beat of each second of the audio
 // - title: the text to show at the start
 // - shape: wide or tall
 // - times: how many times it plays, for a loop
 // - isLoop: whether to fade out at the end
 // - signal: to stop it
 // - onProgress: a function that gets how much is done, from 0 to 1
-export async function makeVideo({ audio, scene, song, tempo, title, shape, times, isLoop, signal, onProgress }) {
+export async function makeVideo({ audio, scene, song, beatAt, title, shape, times, isLoop, signal, onProgress }) {
   if (!globalThis.VideoEncoder || !globalThis.AudioEncoder) {
     throw new Error("This browser can't make videos. Try the latest Chrome, Edge, Firefox or Safari on a computer.");
   }
@@ -46,8 +47,7 @@ export async function makeVideo({ audio, scene, song, tempo, title, shape, times
     const count = Math.round(seconds * FRAMES);
     for (let i = 0; i < count; i++) {
       const time = i / FRAMES;
-      const beat = (time % sound.duration) * tempo / 60;
-      drawScene(small, scene, song, beat, time < sound.duration && title);
+      drawScene(small, scene, song, beatAt(time % sound.duration), time < sound.duration && title);
       context.imageSmoothingEnabled = false;
       context.globalAlpha = 1;
       context.drawImage(small, 0, 0, width, height);
