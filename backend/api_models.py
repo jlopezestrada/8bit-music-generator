@@ -5,12 +5,13 @@ from pydantic import BaseModel, Field, model_validator
 from app.composer import MAX_LEVEL, MAX_SECONDS, MAX_SEED, MAX_TEMPO, MIN_LEVEL, MIN_SECONDS, MIN_TEMPO
 from app.effects import MAX_LENGTH, MAX_PITCH, MIN_LENGTH, MIN_PITCH
 from app.export import SOUNDS
+from app.listener import BARS
 from app.midi_reader import MAX_TRANSPOSE, ROLES
 from app.notes import SEMITONES
 from app.song import PARTS
 from app.soundtrack import MAX_VARIATION, TRACKS
-from app.styles import STYLES
-from app.theory import SCALES
+from app.styles import METERS, STYLES
+from app.theory import PROGRESSIONS, SCALES
 
 MAX_NOTES = 500 # notes, about 5 minutes of music on average
 MAX_OCTAVE = 8 # higher octaves go beyond what a 44.1 kHz file can hold
@@ -73,6 +74,29 @@ class SongRequest(BaseModel):
     levels: dict[Literal[*PARTS], Annotated[int, Field(ge=MIN_LEVEL, le=MAX_LEVEL)]] = Field(
         default={}, examples=[{"bass": 150}], description="Volume of some instruments, as a percentage of the usual one"
     )
+
+class NoteHeard(BaseModel):
+    start: float = Field(ge=0, description="Seconds from the start of the recording")
+    end: float = Field(gt=0, description="Seconds from the start of the recording")
+    pitch: int = Field(ge=0, le=127, description="Semitones, as in MIDI, where 60 is C4")
+
+class ArrangeRequest(BaseModel):
+    notes: list[NoteHeard] = Field(max_length=MAX_NOTES, description="The melody, with one note at a time")
+    tempo: int = Field(ge=MIN_TEMPO, le=MAX_TEMPO, description="Beats per minute that the melody follows")
+    bars: Literal[*BARS] = Field(default=4, description="Length of the melody, which repeats to fill the theme of a song")
+    beats_per_bar: Literal[*METERS] = 4
+    key: Literal[*SEMITONES] | None = Field(default=None, description="The one that fits best by default")
+    scale: Literal[*PROGRESSIONS] | None = Field(default=None, description="The one that fits best by default")
+
+class Arrangement(BaseModel):
+    """
+    Options of SongRequest for a song with the melody.
+    """
+    key: str
+    scale: str
+    tempo: int
+    chords: list[int]
+    edits: dict[str, list[tuple[int | None, float]]]
 
 class SectionSummary(BaseModel):
     name: str

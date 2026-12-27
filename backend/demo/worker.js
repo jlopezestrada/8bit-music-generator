@@ -14,7 +14,7 @@ const WAV_HEADER = 44; // bytes
 const BLOCK = 44100; // samples encoded at a time
 
 const actions = {
-  makeSong, convertMidi, getClassic, makeFile, makeVersions, makeSoundtrack, makeJingle, makeJingles, makeEffect, makeEffects,
+  makeSong, hearMelody, arrangeMelody, convertMidi, getClassic, makeFile, makeVersions, makeSoundtrack, makeJingle, makeJingles, makeEffect, makeEffects,
 };
 const generator = start();
 generator.catch(() => {}); // each call below reports the problem
@@ -45,6 +45,15 @@ async function downloaded(promise) {
 
 function makeSong({ browser }, params) {
   return JSON.parse(run(() => browser.make_song(JSON.stringify(params))));
+}
+
+async function hearMelody({ browser, toPy }, file) {
+  const contents = toPy(new Uint8Array(await file.arrayBuffer()));
+  return JSON.parse(run(() => browser.hear_melody(contents)));
+}
+
+function arrangeMelody({ browser }, params) {
+  return JSON.parse(run(() => browser.arrange_melody(JSON.stringify(params))));
 }
 
 async function convertMidi({ browser, toPy }, file, options) {

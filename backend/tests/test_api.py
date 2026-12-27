@@ -347,3 +347,35 @@ def test_convert_wrong_midi(client, query, contents, message):
     response = client.post(f"/convert?{query}", content=contents, headers=MIDI)
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"].startswith(message)
+
+def test_melody_becomes_a_song(client):
+    """
+    Test that a recording gives notes, those give options, and those make a song.
+    """
+    source = client.post("/songs", json={"style": "calm", "seed": 5, "mute": ["harmony", "bass"], "tempo": 90}).json()
+    recording = client.get(source["wav_url"]).content
+    notes = client.post("/listen", content=recording, headers={"Content-Type": "audio/wav"}).json()
+    assert set(notes[0]) == {"start", "end", "pitch"}
+
+    response = client.post("/arrange", json={"notes": notes, "tempo": 90, "bars": 8, "key": source["key"]})
+    song = client.post("/songs", json={"style": "battle", "seed": 1, **response.json()}).json()
+    assert (song["key"], song["tempo"]) == (source["key"], 90)
+
+    def melody(url: str) -> list:
+        lead = client.get(url).json()["sections"][0]["tracks"]["lead"]
+        return [note["pitch"][:-1] for note in lead if note["pitch"]] # it can be in another octave
+    assert melody(song["score_url"]) == melody(source["score_url"])
+
+def test_wrong_melodies(client):
+    """
+    Test that a recording or a melody that cannot be used returns a 422 error that says why.
+    """
+    note = {"start": 0, "end": 1, "pitch": 60}
+    for response, message in [
+        (client.post("/listen", content=b"noise", headers={"Content-Type": "audio/wav"}), "this recording is not a WAV file"),
+        (client.post("/arrange", json={"notes": [], "tempo": 100}), "there are no notes"),
+        (client.post("/arrange", json={"notes": [note], "tempo": 100, "bars": 3}), "Input should be"),
+        (client.post("/arrange", json={"notes": [{**note, "pitch": 200}], "tempo": 100}), "Input should be"),
+    ]:
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["msg"].startswith(message)

@@ -153,7 +153,7 @@ export function readEdits(text = "") {
   }));
 }
 
-function writeEdits(edits) {
+export function writeEdits(edits) {
   return Object.entries(edits).map(([name, notes]) =>
     [name, ...notes.map(([place, beats]) => `${place ?? "r"}-${beats * PARTS}`)].join("_")).join("*");
 }

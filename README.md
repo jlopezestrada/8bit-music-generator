@@ -44,6 +44,8 @@ The buttons under **Instruments** switch each instrument on and off, for example
 
 The address of the page always brings back the song on screen, with the same instruments and your changes to the melody.
 
+**Your melody** makes a song from a tune that you have in mind. Hum it to the microphone, or play it on the piano of the page with the mouse, your fingers or the letters of your keyboard. You hear a bar of clicks first, to give you the tempo. The generator then finds the key, moves each note to the beat, chooses the chords, and adds the bass, the harmony and the drums of the style that you choose. In the player you can correct any note, and everything else works too: the other styles and sounds, longer pieces and videos. On your computer, the microphone only works at the address `localhost` or `127.0.0.1`.
+
 **Soundtrack** makes all the music of a game at once: ten songs for the title screen, the town, the open field, the shop, the dungeon, the battle, the boss, a goodbye, the victory and the credits. A main theme returns in several of them with another character, and all of them share a key. Listen to each one, ask for **Another melody** where you want it, or press **Edit** to open it in the player. **Get everything** downloads a ZIP with the songs, jingles and sound effects, and a list that says which songs are loops.
 
 **Jingles** are tunes of a few seconds for the moments of a game: a battle won, a level up, an item found, a secret, the start, a night at the inn, a life lost and a game over. They have their own page, where each press makes a new one, in any of the sounds. Choose the key of your song so that they fit together.
@@ -128,6 +130,13 @@ python soundtrack.py --sound console --seed 7
 python soundtrack.py --style battle --key E --format mp3 # the main theme has the melody of a battle song
 ```
 
+`listen.py` makes a song from a WAV file with a melody that you hum or play, which has to start on its first beat:
+
+```bash
+python listen.py hum.wav --tempo 100 --style calm --sound modern
+python listen.py hum.wav --tempo 100 --bars 8 --key G --seconds 90 --output song.mp3
+```
+
 `convert.py` plays a MIDI file with the sounds of the generator, and saves it in `backend/generated_melodies`:
 
 ```bash
@@ -172,6 +181,8 @@ curl -o coin.wav "http://127.0.0.1:8000/effects/coin.wav?seed=5&key=E"
 curl -o effects.zip "http://127.0.0.1:8000/effects.zip?seed=5" # one of each kind
 curl -o item.ogg "http://127.0.0.1:8000/jingles/item.ogg?seed=5&key=E&sound=console"
 ```
+
+To make a song from a melody, send a 16-bit WAV file to `POST /listen` to get its notes, send those with their tempo to `POST /arrange`, and add a style to its response for `POST /songs`.
 
 Send a MIDI file to `POST /convert` to turn it into a song, with the options of `convert.py` in the address. The response has the same URLs as `POST /songs`:
 
