@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from mido import Message, MetaMessage, MidiFile, MidiTrack, bpm2tempo
 
 from app.notes import note_index
-from app.song import BEATS_PER_BAR, Song
+from app.song import Song
 from app.theory import is_minor, scale_mode
 
 TICKS_PER_BEAT = 480
@@ -45,7 +45,7 @@ def song_to_midi(song: Song) -> MidiFile:
     file = MidiFile(ticks_per_beat=TICKS_PER_BEAT)
     file.tracks.append(_song_track(song))
     for name, part in song.parts().items():
-        file.tracks.append(_part_track(name, part))
+        file.tracks.append(_part_track(name, part, song.levels.get(name, 1)))
     return file
 
 def _song_track(song: Song) -> MidiTrack:
@@ -59,29 +59,39 @@ def _song_track(song: Song) -> MidiTrack:
 
     events = [
         (0, MetaMessage("set_tempo", tempo=bpm2tempo(song.tempo))),
-        (0, MetaMessage("time_signature", numerator=BEATS_PER_BAR, denominator=4)),
+        (0, time_signature(song.sections[0].beats_per_bar)),
         (0, MetaMessage("key_signature", key=key)),
     ]
     start = 0
     for section in song.sections:
         events.append((start, MetaMessage("marker", text=section.name)))
-        start += section.beats * TICKS_PER_BEAT
+        start += round(section.beats * TICKS_PER_BEAT)
     return _track(f"{song.style} {song.seed}", events, length=start)
 
-def _part_track(name: str, part: Song) -> MidiTrack:
+def time_signature(beats: float) -> MetaMessage:
     """
-    Write the notes of one instrument.
+    Write the beats of each bar, such as 4/4, or 7/8 for three beats and a half.
+    """
+    denominator = 4
+    while beats % 1 and denominator < 64:
+        beats, denominator = beats * 2, denominator * 2
+    return MetaMessage("time_signature", numerator=round(beats), denominator=denominator)
+
+def _part_track(name: str, part: Song, level: float) -> MidiTrack:
+    """
+    Write the notes of one instrument, with its volume.
     """
     voice = VOICES[name]
+    velocity = min(127, max(1, round(voice.velocity * level)))
     events = [(0, Message("program_change", channel=voice.channel, program=voice.program))]
     start = 0
     for section in part.sections:
         for track in section.tracks:
             for offset, pitch, ticks in section.timeline(track, TICKS_PER_BEAT):
                 note = {"channel": voice.channel, "note": note_index(pitch) + C0}
-                events.append((start + offset, Message("note_on", velocity=voice.velocity, **note)))
+                events.append((start + offset, Message("note_on", velocity=velocity, **note)))
                 events.append((start + offset + ticks, Message("note_off", **note)))
-        start += section.beats * TICKS_PER_BEAT
+        start += round(section.beats * TICKS_PER_BEAT)
 
     # A note must stop before the next one starts, or the next one would be cut.
     events.sort(key=lambda event: (event[0], event[1].type == "note_on"))

@@ -198,6 +198,132 @@ def _error(rng: random.Random, root: float) -> list[Channel]:
     levels = np.concatenate([np.full(short, 13), np.zeros(gap), _fade(long, start=13, hold=0.6)])
     return [Channel(frequencies, levels, pulse(rng.choice([0.25, 0.5])))]
 
+def _heal(rng: random.Random, root: float) -> list[Channel]:
+    steps = rng.choice([(0, 7, 12), (0, 5, 12), (7, 12, 19), (0, 12, 19)])
+    short, long = rng.randint(5, 7), rng.randint(24, 36)
+    frequencies = _notes(root, [*((note, short) for note in steps), (steps[-1] + 5 * rng.randint(0, 1), long)])
+    swell = np.concatenate([np.arange(6, LEVELS), _fade(len(frequencies) - LEVELS + 6, hold=0.2)])
+    shine = root * 2 ** (np.array([24, 31])[np.arange(len(frequencies)) // 3 % 2] / 12) # two high notes in turn
+    return [Channel(frequencies, swell, triangle), Channel(shine, swell // 4, pulse(0.125))]
+
+def _teleport(rng: random.Random, root: float) -> list[Channel]:
+    ticks = rng.randint(44, 70)
+    speed, depth = rng.uniform(0.7, 1.4), rng.uniform(4, 9)
+    direction = rng.choice([1, 1, -1])
+    time = np.arange(ticks)
+    semitones = direction * np.linspace(-12, 18, ticks) + depth * np.sin(time * speed * np.linspace(0.6, 1.6, ticks))
+    levels = np.minimum(_fade(ticks, hold=0.5), 5 + time)
+    return [
+        Channel(root * 2 ** (semitones / 12), levels, pulse(rng.choice(DUTIES))),
+        Channel(root * 2 ** ((semitones + 12) / 12), levels // 3, triangle),
+    ]
+
+def _door(rng: random.Random, root: float) -> list[Channel]:
+    ticks = rng.randint(26, 44)
+    creak = np.linspace(rng.uniform(60, 90), rng.uniform(110, 190), ticks) + 6 * np.sin(np.arange(ticks) * rng.uniform(0.5, 1.3))
+    slam = rng.randint(9, 14)
+    wait = np.zeros(ticks)
+    # The creak is a few short pulls that end in a slam.
+    pulls = np.arange(ticks) % rng.randint(4, 7) < 3
+    return [
+        Channel(np.append(creak, np.geomspace(150, 50, slam)), np.append(8 * pulls, _fade(slam, hold=0.3)), pulse(0.125)),
+        Channel(np.full(ticks + slam, CPU_HZ / rng.uniform(400, 1000)), np.append(wait, _fade(slam))),
+    ]
+
+def _step(rng: random.Random, root: float) -> list[Channel]:
+    ticks, gap = rng.randint(3, 5), rng.randint(12, 17)
+    ground = CPU_HZ / rng.uniform(150, 900) # from sand to stone
+    noise = np.concatenate([np.full(ticks + gap, ground), np.full(ticks, ground * rng.uniform(0.75, 0.9))])
+    first = np.append(_fade(ticks, start=rng.randint(11, LEVELS)), np.zeros(gap))
+    levels = np.append(first, _fade(ticks, start=rng.randint(8, 11)))
+    knock = np.where(np.arange(len(levels)) < ticks + gap, rng.uniform(90, 130), rng.uniform(75, 90))
+    return [Channel(noise, levels), Channel(knock, levels, triangle)]
+
+def _talk(rng: random.Random, root: float) -> list[Channel]:
+    syllables = rng.randint(4, 8)
+    voice = root / rng.choice([1, 2, 2, 4])
+    pitches = [rng.choice([0, 0, 2, 3, 5, 7]) for _ in range(syllables)]
+    pitches[-1] = rng.choice([0, 7]) # it falls to say something, and rises to ask it
+    ticks = [rng.randint(3, 5) for _ in range(syllables)]
+    semitones = [np.linspace(pitch + 1, pitch, length + 2) for pitch, length in zip(pitches, ticks)]
+    levels = [np.append(_fade(length, start=13, hold=0.6), [0, 0]) for length in ticks]
+    return [Channel(voice * 2 ** (np.concatenate(semitones) / 12), np.concatenate(levels), pulse(rng.choice(DUTIES)))]
+
+def _splash(rng: random.Random, root: float) -> list[Channel]:
+    ticks = rng.randint(30, 48)
+    noise = np.geomspace(CPU_HZ / rng.uniform(25, 60), CPU_HZ / rng.uniform(250, 500), ticks)
+    drops = rng.randint(3, 5)
+    bubbles, bubble_levels = [], []
+    for _ in range(drops):
+        length = rng.randint(3, 5)
+        start = rng.uniform(300, 900)
+        bubbles.append(np.geomspace(start, start * rng.uniform(1.6, 2.4), length + 3))
+        bubble_levels.append(np.append(_fade(length, start=12), np.zeros(3)))
+    wait = rng.randint(8, 12)
+    return [
+        Channel(noise, _fade(ticks, hold=0.05)),
+        Channel(np.append(np.full(wait, 300), np.concatenate(bubbles)), np.append(np.zeros(wait), np.concatenate(bubble_levels)), triangle),
+    ]
+
+def _alarm(rng: random.Random, root: float) -> list[Channel]:
+    low, high = rng.choice([(0, 7), (0, 5), (7, 12), (0, 12)])
+    ticks, times = rng.randint(6, 13), rng.randint(3, 4)
+    if rng.random() < 0.5: # two notes in turn
+        semitones = np.tile(np.repeat([high, low], ticks), times)
+    else: # one that rises like a siren
+        semitones = np.tile(np.linspace(low, high, 2 * ticks), times)
+    levels = np.full(len(semitones), 13)
+    levels[-6:] = [11, 9, 7, 5, 3, 1]
+    return [Channel(root * rng.choice([0.5, 1]) * 2 ** (semitones / 12), levels, pulse(rng.choice([0.25, 0.5])))]
+
+def _swing(rng: random.Random, root: float) -> list[Channel]:
+    ticks = rng.randint(9, 15)
+    peak = rng.uniform(0.3, 0.6)
+    time = np.linspace(0, 1, ticks)
+    shape = np.where(time < peak, time / peak, (1 - time) / (1 - peak))
+    fast, slow = CPU_HZ / rng.uniform(20, 50), CPU_HZ / rng.uniform(150, 350)
+    return [Channel(slow * (fast / slow) ** shape, np.maximum(1, np.round(LEVELS * shape)))]
+
+def _charge(rng: random.Random, root: float) -> list[Channel]:
+    ticks, hold = rng.randint(45, 70), rng.randint(12, 20)
+    rise = np.append(np.linspace(0, 1, ticks) ** rng.uniform(1, 2), np.ones(hold)) * rng.choice([19, 24])
+    # It trembles faster and faster, until it stays at the top.
+    tremble = np.sin(np.cumsum(np.linspace(0.3, 2.2, ticks + hold))) > 0
+    levels = np.append(np.linspace(4, LEVELS, ticks).round(), _fade(hold, hold=0.5))
+    return [
+        Channel(root / 2 * 2 ** ((rise + 12 * tremble) / 12), levels, pulse(rng.choice([0.125, 0.25]))),
+        Channel(root / 2 * 2 ** (rise / 12), levels // 2, triangle),
+    ]
+
+def _bounce(rng: random.Random, root: float) -> list[Channel]:
+    times = rng.randint(2, 5)
+    length, level = rng.randint(12, 17), LEVELS
+    top = root * rng.choice([0.5, 1])
+    frequencies, levels = [], []
+    for i in range(times): # each one is shorter and softer
+        ticks = max(4, round(length * 0.72 ** i))
+        curve = np.sin(np.linspace(0.15, np.pi * 0.6, ticks))
+        frequencies.append(top * (0.45 + 0.55 * curve))
+        levels.append(_fade(ticks, start=round(level * 0.8 ** i), hold=0.3))
+    return [Channel(np.concatenate(frequencies), np.concatenate(levels), rng.choice([triangle, pulse(0.5), pulse(0.25)]))]
+
+def _freeze(rng: random.Random, root: float) -> list[Channel]:
+    count, ticks = rng.randint(7, 11), rng.randint(3, 4)
+    steps = sorted((rng.choice([0, 5, 7, 12, 17, 19, 24]) for _ in range(count)), reverse=True)
+    frequencies = _notes(root * 2, [*((step, ticks) for step in steps), (steps[-1], rng.randint(14, 22))])
+    levels = _fade(len(frequencies), start=13)
+    levels[np.arange(len(levels)) % ticks == ticks - 1] //= 2 # each note sounds like a small piece of ice
+    frost = np.geomspace(CPU_HZ / 12, CPU_HZ / rng.uniform(40, 80), len(frequencies))
+    return [Channel(frequencies, levels, pulse(rng.choice([0.125, 0.5]))), Channel(frost, levels // 3)]
+
+def _fire(rng: random.Random, root: float) -> list[Channel]:
+    ticks = rng.randint(40, 65)
+    flicker = np.array([rng.uniform(0.6, 1.5) for _ in range(ticks)])
+    roar = np.concatenate([np.geomspace(CPU_HZ / 600, CPU_HZ / 150, 8), np.geomspace(CPU_HZ / 150, CPU_HZ / rng.uniform(500, 900), ticks - 8)])
+    crackle = np.array([rng.randint(0, 6) for _ in range(ticks)])
+    levels = np.maximum(np.append(np.linspace(5, LEVELS, 8).round(), _fade(ticks - 8, hold=0.3)) - crackle, 1)
+    return [Channel(roar * flicker, levels), Channel(np.geomspace(110, 45, ticks), levels // 2, triangle)]
+
 def _notes(root: float, notes: list[tuple[int, int]]) -> np.ndarray:
     """
     Get the frequency at each tick of some notes, given as semitones above the root and ticks.
@@ -225,4 +351,16 @@ EFFECTS = {
     "hit": Recipe("A short, hard knock", _hit),
     "click": Recipe("A tiny blip for menus", _click),
     "error": Recipe("Two low notes that say no", _error),
+    "heal": Recipe("A soft rise that shines", _heal),
+    "charge": Recipe("Power that builds up", _charge),
+    "teleport": Recipe("A wobble that disappears", _teleport),
+    "freeze": Recipe("Falling pieces of ice", _freeze),
+    "fire": Recipe("A burst of flames", _fire),
+    "swing": Recipe("A sword through the air", _swing),
+    "bounce": Recipe("A ball that loses strength", _bounce),
+    "splash": Recipe("Water and a few bubbles", _splash),
+    "step": Recipe("Two steps on the ground", _step),
+    "door": Recipe("A creak and a slam", _door),
+    "talk": Recipe("A small voice for dialogues", _talk),
+    "alarm": Recipe("A siren that repeats", _alarm),
 }

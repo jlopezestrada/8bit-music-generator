@@ -10,7 +10,10 @@ export async function getOptions() {
 
 // Makes a song and returns it, with the notes of its sections, and its WAV file.
 export async function makeSong(params) {
-  const song = await (await post("/songs", params)).json();
+  return complete(await (await post("/songs", params)).json());
+}
+
+async function complete(song) {
   const [score, audio] = await Promise.all([send(song.score_url), makeFile(song, "wav")]);
   return { song: { ...song, sections: (await score.json()).sections }, audio };
 }
@@ -23,6 +26,28 @@ export async function makeFile(song, extension) {
 // Makes a ZIP with an OGG file of the song in every style.
 export async function makeVersions(params) {
   return (await post("/versions.zip", params)).blob();
+}
+
+// Finds the notes in a WAV file with a melody, and returns their start and end in seconds and their pitch as in MIDI.
+export async function hearMelody(file) {
+  return (await send("/listen", { method: "POST", headers: { "Content-Type": "audio/wav" }, body: file })).json();
+}
+
+// Takes the notes and the tempo of a melody, and returns the options that makeSong takes for a song with it.
+export async function arrangeMelody(params) {
+  return (await post("/arrange", params)).json();
+}
+
+// Turns a MIDI file into a song, and returns the same as makeSong.
+export async function convertMidi(file, options) {
+  const query = new URLSearchParams(Object.entries(options).flatMap(([name, value]) => [value].flat().map((one) => [name, one])));
+  const song = await (await send(`/convert?${query}`, { method: "POST", headers: { "Content-Type": "audio/midi" }, body: file })).json();
+  return complete(song);
+}
+
+// Gets the MIDI file of a famous melody.
+export async function getClassic(name) {
+  return (await send(`/classics/${name}.mid`)).blob();
 }
 
 // Chooses the songs of a soundtrack, and returns the options that makeSong takes for each one.

@@ -12,9 +12,11 @@
     <h1>8-bit music generator</h1>
     <nav>
       <a href="index.html" aria-current="page">Songs</a>
+      <a href="own.html">Your melody</a>
       <a id="soundtrack-link" href="soundtrack.html">Soundtrack</a>
       <a id="jingles-link" href="jingles.html">Jingles</a>
       <a id="effects-link" href="effects.html">Sound effects</a>
+      <a href="convert.html">MIDI files</a>
       <a id="link"></a>
     </nav>
   </header>
@@ -25,7 +27,9 @@
         <h2 id="song-title">No song yet</h2>
         <p id="song-details">Pick a style and make one.</p>
       </div>
+      <div id="views" class="views" role="group" aria-label="What to see" hidden></div>
       <canvas id="roll" role="img" aria-label="Notes of the song" hidden></canvas>
+      <canvas id="scene" class="scene" role="img" aria-label="Animation of the song" hidden></canvas>
       <div id="player" hidden>
         <div id="sections" class="sections" aria-hidden="true"></div>
         <input id="seek" type="range" min="0" step="0.1" value="0" aria-label="Position in the song">
@@ -35,6 +39,7 @@
           <label class="check"><input id="loop" type="checkbox" checked> Loop</label>
           <span class="actions">
             <button id="edit" type="button" class="action" aria-expanded="false" aria-controls="melody">Edit the melody</button>
+            <button id="edit-chords" type="button" class="action" aria-expanded="false" aria-controls="arrange">Chords and swing</button>
             <button id="share" type="button" class="action">Copy link</button>
           </span>
         </div>
@@ -53,7 +58,14 @@
             <button type="button" class="action" value="reset">Original melody</button>
           </div>
         </div>
-        <h3 id="instruments-title">Instruments</h3>
+        <div id="arrange" class="melody" hidden>
+          <div id="chords-field">
+            <p id="chords-text">The chords of the theme, one for each bar. The melody moves to fit them.</p>
+            <div id="chords" class="chords" role="group" aria-labelledby="chords-text"></div>
+          </div>
+          <label class="slider"><span>Swing <output id="swing-text"></output></span> <input id="swing" type="range" min="0" max="100" step="10" value="0"></label>
+        </div>
+        <h3 id="instruments-title">Instruments and their volume</h3>
         <div id="instruments" class="instruments" role="group" aria-labelledby="instruments-title"></div>
         <h3 id="versions-title">The same melody in every style</h3>
         <div id="versions" class="versions" role="group" aria-labelledby="versions-title">
@@ -66,7 +78,9 @@
           <button type="button" class="action" value="wav"><b>WAV</b><small>Full quality</small></button>
           <button type="button" class="action" value="mid"><b>MIDI</b><small>The notes, to edit</small></button>
           <button type="button" class="action" value="zip"><b>Tracks</b><small>A WAV per instrument</small></button>
+          <button type="button" class="action" value="video" aria-expanded="false" aria-controls="video"><b>Video</b><small>An animation, to share</small></button>
         </div>
+        <div id="video" class="melody video" hidden></div>
       </div>
     </section>
 

@@ -6,12 +6,19 @@ from zipfile import ZipFile
 
 import pytest
 
+from app.classics import classic_midi
 from app.composer import compose_song
 from app.effects import EFFECTS, make_effect, write_effect
 from app.export import WRITERS
 from app.jingles import JINGLES, make_jingle
+from app.listener import arrange, hear
+from app.midi_reader import read_midi
 from app.soundtrack import plan_soundtrack
 from demo.browser import (
+    arrange_melody,
+    convert_midi,
+    hear_melody,
+    make_classic,
     make_effect_file,
     make_effects_file,
     make_file,
@@ -50,6 +57,29 @@ def test_demo_rejects_wrong_options(params):
     """
     with pytest.raises(ValueError, match="must be"):
         make_song(params)
+
+def test_demo_converts_midi_files():
+    """
+    Test that the demo turns a MIDI file into the same song as the command line.
+    """
+    contents = make_classic("minuet")
+    song = json.loads(convert_midi(contents, '{"sound": "arcade", "loop": true, "transpose": 5}'))
+    file = BytesIO()
+    WRITERS[".mid"](read_midi(classic_midi("minuet"), loop=True, transpose=5).song, file, "arcade")
+    assert bytes(make_file(song["song_id"], "mid")) == file.getvalue()
+    assert (song["key"], song["sound"], song["is_cut"]) == ("C", "arcade", False)
+    assert [voice["role"] for voice in song["voices"]] == ["lead", "bass"]
+
+def test_demo_listens_to_melodies():
+    """
+    Test that the demo finds the same notes and options in a recording as the API.
+    """
+    song = json.loads(make_song('{"style": "calm", "seed": 3, "mute": ["harmony", "bass"]}'))
+    recording = bytes(make_file(song["song_id"], "wav"))
+    notes = json.loads(hear_melody(recording))
+    assert len(notes) == len(hear(recording))
+    options = json.loads(arrange_melody(json.dumps({"notes": notes, "tempo": song["tempo"], "bars": 8})))
+    assert options == json.loads(json.dumps(arrange(hear(recording), song["tempo"], bars=8)))
 
 def test_demo_mutes_instruments():
     """

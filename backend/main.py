@@ -29,12 +29,17 @@ def main(args: list | None = None):
     parser.add_argument("--seed", type=int, help="repeat a song by giving the same seed and options")
     parser.add_argument("--melody", choices=STYLES,
                         help="style of another song with the same seed, to make a version of it with the same melody")
+    parser.add_argument("--chords", type=int, nargs="+", metavar="CHORD",
+                        help="chords of the first 4 bars of the theme, or of all 8, as numbers from 1 to 7 of the scale")
+    parser.add_argument("--swing", type=int, help="percentage of swing from 0 to 100, set by the style by default")
+    parser.add_argument("--levels", type=_level, nargs="+", default=[], metavar="INSTRUMENT=PERCENT",
+                        help="volume of some instruments, such as bass=150 lead=80")
     parser.add_argument("--versions", action="store_true", help="save the song in every style, all with the same melody")
     parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "song.wav",
                         help=".wav, .ogg or .mp3 for the song, .mid for its notes, or .zip for a WAV file of each instrument")
     options = vars(parser.parse_args(args))
     output, sound, muted = options.pop("output"), options.pop("sound"), options.pop("mute")
-    versions = options.pop("versions")
+    versions, options["levels"] = options.pop("versions"), dict(options["levels"])
 
     if output.suffix not in WRITERS:
         parser.error(f"--output must end in {', '.join(WRITERS)}")
@@ -54,6 +59,13 @@ def main(args: list | None = None):
         for section in song.sections:
             print(f" - {section.name}: {' '.join(section.chords)}")
         print(f"Saved to {path}")
+
+def _level(text: str) -> tuple[str, int]:
+    """
+    Read the volume of an instrument, such as "bass=150".
+    """
+    name, _, percent = text.partition("=")
+    return name, int(percent)
 
 if __name__ == "__main__":
     main()

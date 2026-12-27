@@ -1,22 +1,31 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from api_models import (
+    Arrangement,
+    ArrangeRequest,
+    ConvertedSong,
+    ConvertRequest,
     EffectRequest,
     JingleRequest,
     MelodyRequest,
     MelodyResponse,
+    NoteHeard,
     SectionSummary,
     SongRequest,
     SongResponse,
     SoundtrackRequest,
     SoundtrackResponse,
+    VoiceSummary,
 )
+from app.classics import CLASSICS, classic_midi
 from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import WRITERS, mute, save_song, write_songs
 from app.generator import generate_melody
 from app.jingles import JINGLES, make_jingle
+from app.listener import HeardNote, arrange, hear
+from app.midi_reader import read_midi
 from app.options import list_options
 from app.song import Song
 from app.soundtrack import plan_soundtrack
@@ -94,33 +103,130 @@ def create_song(params: SongRequest):
         song = compose_song(**params.model_dump(exclude={"sound", "mute"}))
         played = mute(song, params.mute, params.sound)
     except ValueError as error:
-        raise HTTPException(status_code=422, detail=[{"loc": ["body"], "msg": str(error)}])
-    song_id = uuid.uuid4()
-
-    save_song(played, song_path(song_id), params.sound)
-    score_path(song_id).write_text(json.dumps({"sound": params.sound, "mute": params.mute, **asdict(song)}))
-    delete_old_songs()
-
+        raise _invalid(error)
     return SongResponse(
-        song_id=str(song_id),
-        sound=params.sound,
+        **_save(song, played, params.sound, params.mute),
         mute=params.mute,
         style=song.style,
         melody=song.melody,
-        key=song.key,
-        scale=song.scale,
-        tempo=song.tempo,
         seed=song.seed,
-        seconds=round(song.seconds, 2),
         lead_scale=song.lead_scale,
-        sections=[SectionSummary(name=section.name, chords=section.chords) for section in song.sections],
-        wav_url=f"/songs/{song_id}.wav",
-        score_url=f"/songs/{song_id}.json",
-        ogg_url=f"/songs/{song_id}.ogg",
-        mp3_url=f"/songs/{song_id}.mp3",
-        midi_url=f"/songs/{song_id}.mid",
-        tracks_url=f"/songs/{song_id}.zip"
+        scale_chords=song.scale_chords,
     )
+
+@app.post("/convert", response_model=ConvertedSong)
+def convert_midi(
+    contents: Annotated[bytes, Body(media_type="audio/midi", description="A MIDI file")],
+    params: Annotated[ConvertRequest, Query()],
+):
+    """
+    Turn a MIDI file into a song, to play it with any sound.
+
+    Args:
+        contents (bytes): Contents of the file.
+        params (ConvertRequest): Options of the song.
+
+    Returns:
+        ConvertedSong: The song, the URLs of its files, and what each voice of the MIDI file plays in it.
+    """
+    try:
+        converted = read_midi(contents, **params.model_dump(exclude={"sound"}))
+        song = mute(converted.song, [], params.sound) # checks that the sound can play it
+    except ValueError as error:
+        raise _invalid(error)
+    return ConvertedSong(
+        **_save(song, song, params.sound, []),
+        voices=[
+            VoiceSummary(name=voice.name, notes=len(voice.notes), is_drums=voice.is_drums, role=voice.role)
+            for voice in converted.voices
+        ],
+        is_cut=converted.is_cut,
+    )
+
+@app.post("/listen", response_model=list[NoteHeard])
+def listen_to_melody(recording: Annotated[bytes, Body(media_type="audio/wav", description="A 16-bit WAV file with one note at a time")]):
+    """
+    Find the notes that someone hums, sings or plays in a recording.
+
+    Args:
+        recording (bytes): Contents of the file.
+
+    Returns:
+        list[NoteHeard]: The notes, for POST /arrange.
+    """
+    try:
+        return [asdict(note) for note in hear(recording)]
+    except ValueError as error:
+        raise _invalid(error)
+
+@app.post("/arrange", response_model=Arrangement)
+def arrange_melody(params: ArrangeRequest):
+    """
+    Find the key and the chords of a melody, to make a song with it.
+
+    Args:
+        params (ArrangeRequest): The melody and its tempo.
+
+    Returns:
+        Arrangement: The options that POST /songs needs. Add a style and a sound to them.
+    """
+    notes = [HeardNote(**note.model_dump()) for note in params.notes]
+    try:
+        return arrange(notes, **params.model_dump(exclude={"notes"}))
+    except ValueError as error:
+        raise _invalid(error)
+
+@app.get("/classics/{name}.mid", response_class=Response)
+def download_classic(name: Literal[*CLASSICS]):
+    """
+    Download a famous melody as a MIDI file, to try POST /convert.
+
+    Args:
+        name (str): Name of the melody.
+
+    Returns:
+        Response: The MIDI file.
+    """
+    return Response(classic_midi(name), media_type="audio/midi")
+
+def _invalid(error: ValueError) -> HTTPException:
+    """
+    Describe a mistake in the options in the same way as FastAPI.
+    """
+    return HTTPException(status_code=422, detail=[{"loc": ["body"], "msg": str(error)}])
+
+def _save(song: Song, played: Song, sound: str, muted: list[str]) -> dict:
+    """
+    Save the audio and the notes of a song.
+
+    Args:
+        song (Song): Song with all its instruments.
+        played (Song): The same song without the muted ones.
+        sound (str): Name of the sound.
+        muted (list[str]): Names of the muted instruments.
+
+    Returns:
+        dict: The fields of SavedSong.
+    """
+    song_id = uuid.uuid4()
+    save_song(played, song_path(song_id), sound)
+    score_path(song_id).write_text(json.dumps({"sound": sound, "mute": muted, **asdict(song)}))
+    delete_old_songs()
+    return {
+        "song_id": str(song_id),
+        "sound": sound,
+        "key": song.key,
+        "scale": song.scale,
+        "tempo": song.tempo,
+        "seconds": round(song.seconds, 2),
+        "sections": [SectionSummary(name=section.name, chords=section.chords) for section in song.sections],
+        "wav_url": f"/songs/{song_id}.wav",
+        "score_url": f"/songs/{song_id}.json",
+        "ogg_url": f"/songs/{song_id}.ogg",
+        "mp3_url": f"/songs/{song_id}.mp3",
+        "midi_url": f"/songs/{song_id}.mid",
+        "tracks_url": f"/songs/{song_id}.zip",
+    }
 
 @app.get("/songs/{song_id}.wav", response_class=FileResponse)
 def download_song(song_id: uuid.UUID):
@@ -188,7 +294,7 @@ def download_versions(params: SongRequest):
         songs = compose_versions(**params.model_dump(exclude={"sound", "mute"}))
         songs = {style: mute(song, params.mute, params.sound) for style, song in songs.items()}
     except ValueError as error:
-        raise HTTPException(status_code=422, detail=[{"loc": ["body"], "msg": str(error)}])
+        raise _invalid(error)
     file = TemporaryFile()
     write_songs(songs, file, params.sound)
     return _stream(file, "application/zip")

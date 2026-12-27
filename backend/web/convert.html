@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MIDI files – 8-bit music generator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23c9372c' d='M3 0h4v2H4v4H3z'/><path fill='%2322242b' d='M1 5h3v3H1z'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>8-bit music generator</h1>
+    <nav>
+      <a href="index.html">Songs</a>
+      <a href="own.html">Your melody</a>
+      <a href="soundtrack.html">Soundtrack</a>
+      <a id="jingles-link" href="jingles.html">Jingles</a>
+      <a id="effects-link" href="effects.html">Sound effects</a>
+      <a href="convert.html" aria-current="page">MIDI files</a>
+      <a id="link"></a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="screen" class="screen" aria-label="Player">
+      <div class="title">
+        <h2 id="file-title">Any song in 8 bits</h2>
+        <p id="file-details">Open a MIDI file, or start with a famous melody.</p>
+      </div>
+      <div id="views" class="views" role="group" aria-label="What to see" hidden></div>
+      <canvas id="roll" role="img" aria-label="Notes of the song" hidden></canvas>
+      <canvas id="scene" class="scene" role="img" aria-label="Animation of the song" hidden></canvas>
+      <div id="player" hidden>
+        <div id="sections" class="sections" aria-hidden="true"></div>
+        <input id="seek" type="range" min="0" step="0.1" value="0" aria-label="Position in the song">
+        <div class="transport">
+          <button id="play" type="button" class="play">Play</button>
+          <output id="time" class="time">0:00 / 0:00</output>
+          <label class="check"><input id="loop" type="checkbox" checked> Loop</label>
+        </div>
+        <h3>Download</h3>
+        <div id="downloads" class="downloads">
+          <button type="button" class="action" value="mp3"><b>MP3</b><small>Small, plays anywhere</small></button>
+          <button type="button" class="action" value="ogg"><b>OGG</b><small>Small, loops in games</small></button>
+          <button type="button" class="action" value="wav"><b>WAV</b><small>Full quality</small></button>
+          <button type="button" class="action" value="mid"><b>MIDI</b><small>The notes of this version</small></button>
+          <button type="button" class="action" value="zip"><b>Tracks</b><small>A WAV per instrument</small></button>
+          <button type="button" class="action" value="video" aria-expanded="false" aria-controls="video"><b>Video</b><small>An animation, to share</small></button>
+        </div>
+        <div id="video" class="melody video" hidden></div>
+      </div>
+    </section>
+
+    <form id="form">
+      <fieldset>
+        <legend>Your file</legend>
+        <label id="drop" class="drop"><input id="file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi"><span><b>Choose a MIDI file</b> <small>or drop it here</small></span></label>
+      </fieldset>
+      <p id="status" role="status"></p>
+
+      <fieldset>
+        <legend>Famous melodies</legend>
+        <div id="classics" class="choices sounds pads"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sound</legend>
+        <div id="sounds" class="choices sounds"></div>
+      </fieldset>
+
+      <div id="settings" hidden>
+        <fieldset>
+          <legend>What each part of the file plays</legend>
+          <div id="voices"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Change it</legend>
+          <label class="slider"><span>Pitch <output id="transpose-text"></output></span> <input id="transpose" type="range" value="0"></label>
+          <label class="slider"><span>Tempo (BPM)</span> <input id="tempo" type="number" inputmode="numeric"></label>
+          <label class="check"><input id="is-loop" type="checkbox"> Make it repeat without a gap, for a game</label>
+        </fieldset>
+      </div>
+    </form>
+  </main>
+
+  <script src="convert.js" type="module"></script>
+</body>
+</html>

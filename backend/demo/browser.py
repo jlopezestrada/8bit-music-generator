@@ -6,10 +6,13 @@ from dataclasses import asdict
 from io import BytesIO
 from zipfile import ZipFile
 
+from app.classics import classic_midi
 from app.composer import compose_song, compose_versions
 from app.effects import EFFECTS, make_effect, write_effect, write_effects
 from app.export import SOUNDS, WRITERS, mute, write_songs
 from app.jingles import JINGLES, make_jingle
+from app.listener import HeardNote, arrange, hear
+from app.midi_reader import read_midi
 from app.song import Song
 from app.soundtrack import plan_soundtrack
 
@@ -27,13 +30,64 @@ def make_song(params: str) -> str:
     """
     options, sound, muted = _read_options(params)
     song = compose_song(**options)
-    return json.dumps({
-        "song_id": _add(song, sound, muted),
-        "sound": sound,
-        "seconds": song.seconds,
-        "lead_scale": song.lead_scale,
-        **asdict(song),
-    })
+    return json.dumps({**_describe(song, sound, muted), "lead_scale": song.lead_scale, "scale_chords": song.scale_chords})
+
+def convert_midi(contents: bytes, params: str) -> str:
+    """
+    Turn a MIDI file into a song.
+
+    Args:
+        contents (bytes): Contents of the file.
+        params (str): The sound and the options of read_midi, as JSON.
+
+    Returns:
+        str: The song as in make_song, and the voices of the file, as JSON.
+    """
+    options, sound, _ = _read_options(params)
+    converted = read_midi(bytes(contents), **options)
+    voices = [
+        {"name": voice.name, "notes": len(voice.notes), "is_drums": voice.is_drums, "role": voice.role}
+        for voice in converted.voices
+    ]
+    return json.dumps({**_describe(converted.song, sound, []), "voices": voices, "is_cut": converted.is_cut})
+
+def make_classic(name: str) -> memoryview:
+    """
+    Make the MIDI file of a famous melody.
+    """
+    return memoryview(classic_midi(name))
+
+def hear_melody(recording: bytes) -> str:
+    """
+    Find the notes in a WAV file.
+
+    Args:
+        recording (bytes): Contents of the file.
+
+    Returns:
+        str: The start, end and pitch of each note, as JSON.
+    """
+    return json.dumps([asdict(note) for note in hear(bytes(recording))])
+
+def arrange_melody(params: str) -> str:
+    """
+    Find the key and the chords of a melody.
+
+    Args:
+        params (str): The notes, as in hear_melody, and the options of arrange, as JSON.
+
+    Returns:
+        str: Options of compose_song for a song with the melody, as JSON.
+    """
+    options = json.loads(params)
+    notes = [HeardNote(**note) for note in options.pop("notes")]
+    return json.dumps(arrange(notes, **options))
+
+def _describe(song: Song, sound: str, muted: list) -> dict:
+    """
+    Keep a song, and describe it with its ID, its sound and its length.
+    """
+    return {"song_id": _add(song, sound, muted), "sound": sound, "seconds": song.seconds, **asdict(song)}
 
 def make_versions(params: str) -> str:
     """

@@ -11,10 +11,13 @@ from scipy.io import wavfile
 from api import WEB_DIR, app
 from api_models import MAX_NOTES, MAX_OCTAVE
 from app import storage
+from app.classics import classic_midi
 from app.effects import EFFECTS, make_effect, render_effect
 from app.jingles import JINGLES, make_jingle
 from app.styles import STYLES
 from app.synth import SAMPLE_RATE
+
+MIDI = {"Content-Type": "audio/midi"}
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
@@ -205,7 +208,7 @@ def test_create_song_uses_defaults(client):
 @pytest.mark.parametrize("params", [
     {"style": "polka"},
     {"melody": "polka"},
-    {"sound": "16bit"},
+    {"sound": "piano"},
     {"key": "H"},
     {"scale": "blues"},
     {"tempo": 0},
@@ -215,7 +218,7 @@ def test_create_song_uses_defaults(client):
     {"sections": []},
     {"seed": -1},
     {"mute": ["piano"]},
-    {"edits": {"theme.1": [[7, 3]]}},
+    {"edits": {"theme.1": [[7, 2]]}},
     {"edits": {"theme.1": [["C4", 4]]}},
     {"mute": ["lead", "harmony", "bass"]}, # nothing left to play
 ])
@@ -313,3 +316,66 @@ def test_web_player_is_served(client):
     for file in WEB_DIR.iterdir():
         assert client.get(f"/{file.name}").status_code == 200
     assert client.get("/docs").status_code == 200
+
+def test_convert_midi(client):
+    """
+    Test that a MIDI file becomes a song with every file, and that its voices can change.
+    """
+    contents = client.get("/classics/ode-to-joy.mid").content
+    song = client.post("/convert?sound=console&loop=true", content=contents, headers=MIDI).json()
+    assert [voice["role"] for voice in song["voices"]] == ["lead", "pads", "bass", "drums"]
+    assert (song["key"], song["scale"], song["tempo"], song["is_cut"]) == ("D", "major", 132, False)
+    samples, rate = soundfile.read(io.BytesIO(client.get(song["wav_url"]).content))
+    assert len(samples) / rate == pytest.approx(song["seconds"], abs=0.01)
+    assert MidiFile(file=io.BytesIO(client.get(song["midi_url"]).content)).length == pytest.approx(song["seconds"], abs=0.01)
+
+    options = {"roles": ["none", "none", "lead", "none"], "tempo": 200, "transpose": -2, "seconds": 5}
+    score = client.get(client.post("/convert", params=options, content=contents, headers=MIDI).json()["score_url"]).json()
+    assert (score["key"], score["tempo"], len(score["sections"][0]["chords"])) == ("C", 200, 4)
+    assert set(score["sections"][0]["tracks"]) == {"lead"}
+
+@pytest.mark.parametrize("query, contents, message", [
+    ("", b"not music", "this file is not a MIDI file, or it is damaged"),
+    ("roles=lead", classic_midi("canon"), "roles must have one for each of the 4 voices of the file"),
+    ("roles=none&roles=none&roles=pads&roles=none&sound=loud", classic_midi("canon"), "Input should be"),
+    ("tempo=10", classic_midi("canon"), "Input should be"),
+])
+def test_convert_wrong_midi(client, query, contents, message):
+    """
+    Test that a wrong file or option returns a 422 error that says why.
+    """
+    response = client.post(f"/convert?{query}", content=contents, headers=MIDI)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"].startswith(message)
+
+def test_melody_becomes_a_song(client):
+    """
+    Test that a recording gives notes, those give options, and those make a song.
+    """
+    source = client.post("/songs", json={"style": "calm", "seed": 5, "mute": ["harmony", "bass"], "tempo": 90}).json()
+    recording = client.get(source["wav_url"]).content
+    notes = client.post("/listen", content=recording, headers={"Content-Type": "audio/wav"}).json()
+    assert set(notes[0]) == {"start", "end", "pitch"}
+
+    response = client.post("/arrange", json={"notes": notes, "tempo": 90, "bars": 8, "key": source["key"]})
+    song = client.post("/songs", json={"style": "battle", "seed": 1, **response.json()}).json()
+    assert (song["key"], song["tempo"]) == (source["key"], 90)
+
+    def melody(url: str) -> list:
+        lead = client.get(url).json()["sections"][0]["tracks"]["lead"]
+        return [note["pitch"][:-1] for note in lead if note["pitch"]] # it can be in another octave
+    assert melody(song["score_url"]) == melody(source["score_url"])
+
+def test_wrong_melodies(client):
+    """
+    Test that a recording or a melody that cannot be used returns a 422 error that says why.
+    """
+    note = {"start": 0, "end": 1, "pitch": 60}
+    for response, message in [
+        (client.post("/listen", content=b"noise", headers={"Content-Type": "audio/wav"}), "this recording is not a WAV file"),
+        (client.post("/arrange", json={"notes": [], "tempo": 100}), "there are no notes"),
+        (client.post("/arrange", json={"notes": [note], "tempo": 100, "bars": 3}), "Input should be"),
+        (client.post("/arrange", json={"notes": [{**note, "pitch": 200}], "tempo": 100}), "Input should be"),
+    ]:
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["msg"].startswith(message)

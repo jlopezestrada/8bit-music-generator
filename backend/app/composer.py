@@ -3,8 +3,8 @@ import re
 from dataclasses import dataclass
 
 from app.notes import SEMITONES, note_name
-from app.song import BEATS_PER_BAR, LEAD_START, TOP_DEGREE, Note, Section, Song
-from app.styles import STYLES, Style
+from app.song import LEAD_START, PARTS, TOP_DEGREE, Note, Section, Song
+from app.styles import METERS, STYLES, Style
 from app.theory import (
     CADENCES,
     PROGRESSIONS,
@@ -30,7 +30,9 @@ SECTION_NAMES = re.compile(r"intro|theme|episode-[1-9]\d?|ending")
 
 # Bars of a melody that can be changed. theme-2 is the first time that the theme returns.
 BAR_NAMES = re.compile(r"(theme(-([2-9]|[1-9]\d))?|episode-[1-9]\d?)\.[1-8]")
-SHORTEST_NOTE = 0.25 # beats
+SHORTEST_NOTE = 0.125 # beats
+
+MIN_LEVEL, MAX_LEVEL = 10, 200 # percent of the usual volume of an instrument
 
 # Lowest key note of each track, in semitones above C0.
 BASS_START = 24 # C2
@@ -63,6 +65,9 @@ def compose_song(
     seed: int | None = None,
     melody: str | None = None,
     edits: dict[str, list] | None = None,
+    chords: list[int] | None = None,
+    swing: int | None = None,
+    levels: dict[str, int] | None = None,
 ) -> Song:
     """
     Compose a song. The same arguments and seed always give the same song.
@@ -84,9 +89,17 @@ def compose_song(
             The song has its own melody by default.
         edits (dict[str, list] | None): Bars of the melody to change, such as
             {"theme.3": [(7, 1), (None, 1), (9, 2)]}. Each note is its place in the scale,
-            from 0 to 14 where 7 is the key note, or None for a rest, and its beats. The
+            from 0 to 14 where 7 is the key note, or None for a rest, and its beats. Bars
+            of three and four beats change into each other if the style needs it. The
             sections of a song name their bars. A change to the theme also applies each
             time that it returns, unless that bar has its own change.
+        chords (list[int] | None): Chords of the first four bars of the theme, or of all
+            eight, as places in the scale from 1 to 7. The melody keeps its shape and moves
+            to fit them. Chosen from the seed by default.
+        swing (int | None): Percentage of swing, from 0 to 100, where the first half of each
+            beat is twice as long as the second one. The style's own by default.
+        levels (dict[str, int] | None): Volume of some instruments, as a percentage of
+            their usual one, such as {"bass": 150}.
 
     Returns:
         Song: The composed song.
@@ -109,6 +122,13 @@ def compose_song(
             raise ValueError("sections must not be given together with seconds")
         _check_sections(sections)
     _check_edits(edits or {})
+    if chords is not None and (len(chords) not in (PHRASE_BARS, THEME_BARS) or not set(chords) <= set(range(1, 8))):
+        raise ValueError(f"chords must be {PHRASE_BARS} or {THEME_BARS} numbers from 1 to 7")
+    if swing is not None and not 0 <= swing <= 100:
+        raise ValueError("swing must be between 0 and 100")
+    for name, level in (levels or {}).items():
+        if name not in PARTS or not MIN_LEVEL <= level <= MAX_LEVEL:
+            raise ValueError(f"levels must be from {MIN_LEVEL} to {MAX_LEVEL} for {', '.join(PARTS)}")
 
     if seed is None:
         seed = random.randint(0, MAX_SEED)
@@ -121,24 +141,28 @@ def compose_song(
     default_tempo = round(preset.tempo[0] + speed * (preset.tempo[1] - preset.tempo[0]))
 
     new_mode = scale_mode(scale or preset.scale)
-    composer = _Composer(rng, source, key or default_key, scale or source.scale, preset, new_mode, edits or {})
+    composer = _Composer(rng, source, key or default_key, scale or source.scale, preset, new_mode, edits or {}, chords)
     tempo = tempo or default_tempo
     if seconds is not None:
-        sections = _plan_sections(bars=seconds * tempo / 60 / BEATS_PER_BAR)
+        sections = _plan_sections(bars=seconds * tempo / 60 / preset.beats_per_bar)
     elif sections is not None:
         bars = sum(SECTION_BARS[name.split("-")[0]] for name in sections)
-        length = bars * BEATS_PER_BAR * 60 / tempo
+        length = bars * preset.beats_per_bar * 60 / tempo
         if length > MAX_SECONDS:
             raise ValueError(f"sections must last at most {MAX_SECONDS} seconds, not {length:.0f}")
 
+    parts = composer.piece(sections) if sections else composer.loop()
+    for section in parts:
+        section.swing = (preset.swing if swing is None else swing) / 100
     return Song(
         style=style,
         key=composer.key,
         scale=composer.scale if composer.mode == new_mode else new_mode,
         tempo=tempo,
         seed=seed,
-        sections=composer.piece(sections) if sections else composer.loop(),
+        sections=parts,
         melody=melody if melody != style else None,
+        levels={name: level / 100 for name, level in (levels or {}).items() if level != 100},
     )
 
 def compose_versions(style: str = "adventure", melody: str | None = None, seed: int | None = None, **options) -> dict[str, Song]:
@@ -184,8 +208,28 @@ def _check_edits(edits: dict[str, list]):
             raise ValueError(f"edits must have notes from 0 to {TOP_DEGREE} in {name}")
         if any(not beats or beats < 0 or beats % SHORTEST_NOTE for _, beats in notes):
             raise ValueError(f"edits must have lengths in steps of {SHORTEST_NOTE} beats in {name}")
-        if sum(beats for _, beats in notes) != BEATS_PER_BAR:
-            raise ValueError(f"edits must have {BEATS_PER_BAR} beats in {name}")
+        if sum(beats for _, beats in notes) not in METERS:
+            raise ValueError(f"edits must have {' or '.join(map(str, METERS))} beats in {name}")
+
+def _fit_meter(bar: list, beats_per_bar: int) -> list:
+    """
+    Change a bar of four beats into one of three, where its second half goes twice as fast,
+    or one of three into one of four, where its first beat lasts twice as long.
+    """
+    length = sum(beats for _, beats in bar)
+    if length == beats_per_bar:
+        return bar
+
+    def move(beat: float) -> float:
+        if beats_per_bar < length:
+            return beat if beat < 2 else 2 + (beat - 2) / 2
+        return beat * 2 if beat < 1 else beat + 1
+
+    fitted, start = [], 0
+    for step, beats in bar:
+        fitted.append((step, move(start + beats) - move(start)))
+        start += beats
+    return fitted
 
 def _plan_sections(bars: float) -> list[str]:
     """
@@ -203,7 +247,8 @@ class _Composer:
     then played with the accompaniment of another style and in another mode, or the same.
     """
     def __init__(
-        self, rng: random.Random, style: Style, key: str, scale: str, accompaniment: Style, new_mode: str, edits: dict
+        self, rng: random.Random, style: Style, key: str, scale: str, accompaniment: Style, new_mode: str, edits: dict,
+        chords: list[int] | None,
     ):
         self.rng = rng
         self.style = style
@@ -213,6 +258,8 @@ class _Composer:
         self.accompaniment = accompaniment
         self.new_mode = new_mode
         self.edits = edits
+        self.chords = chords
+        self.beats_per_bar = accompaniment.beats_per_bar
         self.scale_size = len(SCALES[scale])
         self.top_step = LEAD_OCTAVES * self.scale_size
 
@@ -220,8 +267,8 @@ class _Composer:
         """
         Write a 16-bar loop: the theme, a contrasting phrase, and the theme again.
         """
-        theme = self._theme()
-        episode = self._theme(avoid=theme[0].degrees)
+        theme, degrees = self._main_theme()
+        episode = self._theme(avoid=degrees)
         opening, closing = self._name_bars("theme", theme)
         contrast, _ = self._name_bars("episode-1", episode)
         return [
@@ -235,14 +282,14 @@ class _Composer:
         Write a piece with the given sections. The theme is slightly varied each time
         that it returns.
         """
-        theme = self._theme()
+        theme, degrees = self._main_theme()
 
         # Always write the episodes and variations in this order, so that each one stays
         # the same when other sections are added, moved or removed.
         numbers = [int(name.removeprefix("episode-")) for name in names if name.startswith("episode-")]
         episodes, variations = [], [theme]
         for _ in range(max([*numbers, names.count("theme") - 1])):
-            episodes.append(self._theme(avoid=theme[0].degrees))
+            episodes.append(self._theme(avoid=degrees))
             variations.append([self._vary(phrase) for phrase in theme])
 
         episodes = [self._name_bars(f"episode-{i}", episode) for i, episode in enumerate(episodes, start=1)]
@@ -263,12 +310,32 @@ class _Composer:
                 sections.append(self._section(f"episode {number}", episodes[number - 1]))
         return sections
 
-    def _theme(self, avoid: tuple | None = None) -> tuple[_Phrase, _Phrase]:
+    def _main_theme(self) -> tuple[tuple[_Phrase, _Phrase], tuple]:
+        """
+        Write the theme, with the chosen chords if there are any.
+
+        Returns:
+            tuple: The two phrases, and the chords that the seed gives them. The episodes
+                avoid those, so that they stay the same with other chords.
+        """
+        before = self.rng.getstate()
+        theme = self._theme()
+        degrees = theme[0].degrees
+        if self.chords:
+            self.rng.setstate(before)
+            theme = self._theme(chosen=self.chords)
+        return theme, degrees
+
+    def _theme(self, avoid: tuple | None = None, chosen: list[int] | None = None) -> tuple[_Phrase, _Phrase]:
         """
         Write two phrases that start alike. The second one comes to rest on the key note.
         The chords to avoid keep other parts of the song different from the main theme.
         """
         degrees = self.rng.choice([chords for chords in PROGRESSIONS[self.mode] if chords != avoid])
+        cadence = degrees[:2] + CADENCES[self.mode]
+        if chosen:
+            degrees = tuple(chosen[:PHRASE_BARS])
+            cadence = tuple(chosen[PHRASE_BARS:]) or degrees[:2] + CADENCES[self.mode]
         rhythm, contrast = self.rng.sample(self.style.rhythms, 2)
         shape, contrast_shape = self._shape(rhythm), self._shape(contrast)
         start = self.rng.randint(self.scale_size // 2, self.top_step - self.scale_size // 2)
@@ -282,10 +349,12 @@ class _Composer:
         ending = self.rng.choice(self.style.endings)
         opening = _Phrase(degrees, [*bars, self._bar(ending, self._shape(ending), start, degrees[3])])
 
-        cadence = degrees[:2] + CADENCES[self.mode]
-        last_bar = self._bar(ending, self._shape(ending), start, cadence[3], end_on_key=True)
+        last_bar = self._bar(ending, self._shape(ending), start, cadence[3], end_on_key=cadence[3] == 1)
+        first_bars = bars[:2] if cadence[:2] == degrees[:2] else [
+            self._bar(rhythm, shape, start, degree) for degree in cadence[:2]
+        ]
         closing = _Phrase(cadence, [
-            *bars[:2],
+            *first_bars,
             self._bar(contrast, contrast_shape, start, cadence[2]),
             last_bar,
         ])
@@ -306,7 +375,8 @@ class _Composer:
                     for step, beats in bar
                 ]
                 follows = f"theme.{number}" if name.startswith("theme") else None
-                lead.append(self.edits.get(names[-1]) or self.edits.get(follows) or original)
+                played = self.edits.get(names[-1]) or self.edits.get(follows) or original
+                lead.append(_fit_meter(played, self.beats_per_bar))
             named.append(_Phrase(phrase.degrees, lead, tuple(names)))
         return named
 
@@ -381,7 +451,7 @@ class _Composer:
         if lead:
             melody = [self._lead_note(*note) for phrase in phrases for bar in phrase.lead for note in bar]
         else:
-            melody = [Note(None, len(degrees) * BEATS_PER_BAR)]
+            melody = [Note(None, len(degrees) * self.beats_per_bar)]
         return Section(
             name=name,
             chords=[chord_name(self.key, self.new_mode, degree) for degree in degrees],
@@ -393,6 +463,7 @@ class _Composer:
                 **(self._drums(len(degrees)) if lead else {}),
             },
             lead_bars=[name for phrase in phrases for name in phrase.names] if lead else [],
+            beats_per_bar=self.beats_per_bar,
         )
 
     def _ending(self, phrase: _Phrase) -> Section:
@@ -405,10 +476,10 @@ class _Composer:
         for track, pattern, start in [("harmony", harmony, HARMONY_START), ("bass", bass, BASS_START)]:
             section.tracks[track] = [
                 *self._accompany(pattern, start, degrees),
-                *self._accompany([(0, BEATS_PER_BAR)], start, [last]),
+                *self._accompany([(0, self.beats_per_bar)], start, [last]),
             ]
         for drum, notes in self._drums(len(degrees)).items():
-            section.tracks[drum] = [*notes, Note(None, BEATS_PER_BAR)]
+            section.tracks[drum] = [*notes, Note(None, self.beats_per_bar)]
         return section
 
     def _played_degrees(self, degrees: list | tuple) -> list[int]:
@@ -427,7 +498,7 @@ class _Composer:
         pads = {}
         for voice in range(3):
             tones = [(chord_tones(self.new_mode, degree)[voice] + 5) % 12 - 5 for degree in degrees]
-            pads[f"pad_{voice + 1}"] = [Note(self._pitch(HARMONY_START, tone), BEATS_PER_BAR) for tone in tones]
+            pads[f"pad_{voice + 1}"] = [Note(self._pitch(HARMONY_START, tone), self.beats_per_bar) for tone in tones]
         return pads
 
     def _drums(self, bars: int) -> dict[str, list[Note]]:
