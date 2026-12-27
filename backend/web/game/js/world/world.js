@@ -32,7 +32,7 @@ export class World {
    */
   constructor(game) {
     this.game = game;
-    this.rng = new Rng(Date.now() & 0xffffffff);
+    this.rng = new Rng((game.seed ?? Date.now()) & 0xffffffff); // tests give a seed
     this.entities = [];
     this.effects = []; // pictures that play once
     this.bits = []; // small particles

@@ -237,7 +237,7 @@ class Bowblade extends Performer {
   }
 
   onTouch(player) {
-    if (this.mood !== "tired") super.onTouch(player);
+    if (this.mood === "angry") super.onTouch(player); // while it only floats around, it is harmless
   }
 
   *brain() {

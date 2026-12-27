@@ -199,6 +199,7 @@ function flood(world, x, y, avoid, player) {
  */
 export async function startSim({ map = "world", spot = "start", state = {}, seed = 1, scene = null } = {}) {
   const game = new Game({ audio: new SilentAudio(), storage: null });
+  game.seed = seed;
   const sim = new Sim(game);
   if (scene) {
     game.openScene(scene);
