@@ -1,0 +1,134 @@
+:root {
+  --ink: #0b0a14;
+  --shell: #1b1928;
+  --edge: #343148;
+  --text: #d8d6df;
+  --gold: #ffcf3f;
+  --red: #cf2f3c;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  color: var(--text);
+  font: 16px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+#screen { display: block; image-rendering: pixelated; outline: none; }
+#loading { position: absolute; }
+
+/* Lines like those of an old television */
+.scanlines #stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(#0000 0 2px, #0005 2px 4px);
+}
+
+#touch { display: none; }
+
+@media (pointer: coarse) {
+  #touch { display: flex; }
+}
+.touch #touch { display: flex; }
+
+#touch {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.stick {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  background: var(--shell);
+  border: 2px solid var(--edge);
+}
+.stick i {
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: var(--edge);
+}
+
+#touch button {
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  background: var(--shell);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+#touch button.down { background: var(--edge); }
+
+.buttons { display: grid; grid-template-columns: 64px 64px; gap: 10px; }
+.buttons button { width: 64px; height: 64px; }
+#touch [data-button="attack"] { background: var(--red); border-color: #f05d4c; color: #fff; }
+.small { display: flex; flex-direction: column; gap: 10px; align-self: flex-end; }
+#touch .small button { border-radius: 16px; padding: 6px 12px; font-size: 13px; }
+
+@media (orientation: landscape) {
+  /* On a phone held sideways, the buttons lie over the picture */
+  #touch { position: absolute; inset: auto 0 0 0; pointer-events: none; opacity: 0.72; }
+  #touch > * { pointer-events: auto; }
+}
+
+/* The box where a saved game is copied or written as a code */
+#prompt {
+  max-width: min(560px, calc(100vw - 32px));
+  width: 100%;
+  border: 2px solid var(--text);
+  border-radius: 6px;
+  padding: 20px;
+  background: var(--shell);
+  color: var(--text);
+}
+#prompt::backdrop { background: #0b0a14cc; }
+#prompt h2 { margin: 0; font-size: 20px; color: var(--gold); }
+#prompt p { margin: 8px 0 12px; }
+#prompt textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  padding: 8px;
+  background: var(--ink);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#prompt menu { display: flex; gap: 8px; justify-content: flex-end; margin: 12px 0 0; padding: 0; }
+#prompt button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--ink);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#prompt button[value="ok"] { border-color: var(--gold); color: var(--gold); }

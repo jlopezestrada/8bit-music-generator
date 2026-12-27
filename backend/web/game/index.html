@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Chiptail and the Great Quiet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="description" content="An 8-bit action adventure. Win back the instruments of a land that has lost its music.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="screen" tabindex="0" aria-label="Chiptail and the Great Quiet, a video game"></canvas>
+    <p id="loading">Tuning the instruments…</p>
+  </main>
+  <div id="touch" aria-hidden="true">
+    <div class="stick" data-stick><i></i></div>
+    <div class="small">
+      <button type="button" data-button="map">Map</button>
+      <button type="button" data-button="menu">Menu</button>
+    </div>
+    <div class="buttons">
+      <button type="button" data-button="next" class="swap">⇄</button>
+      <button type="button" data-button="roll">C</button>
+      <button type="button" data-button="tool">B</button>
+      <button type="button" data-button="attack">A</button>
+    </div>
+  </div>
+  <dialog id="prompt" aria-labelledby="prompt-title">
+    <form method="dialog">
+      <h2 id="prompt-title"></h2>
+      <p></p>
+      <textarea rows="6" spellcheck="false" autocomplete="off" aria-labelledby="prompt-title"></textarea>
+      <menu>
+        <button type="button" value="copy">Copy</button>
+        <button type="submit" value="cancel">Close</button>
+        <button type="submit" value="ok">OK</button>
+      </menu>
+    </form>
+  </dialog>
+  <script src="js/main.js" type="module"></script>
+</body>
+</html>
