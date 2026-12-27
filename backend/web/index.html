@@ -13,6 +13,7 @@
     <nav>
       <a href="index.html" aria-current="page">Songs</a>
       <a href="own.html">Your melody</a>
+      <a href="radio.html">Radio</a>
       <a id="soundtrack-link" href="soundtrack.html">Soundtrack</a>
       <a id="jingles-link" href="jingles.html">Jingles</a>
       <a id="effects-link" href="effects.html">Sound effects</a>
@@ -41,6 +42,7 @@
             <button id="edit" type="button" class="action" aria-expanded="false" aria-controls="melody">Edit the melody</button>
             <button id="edit-chords" type="button" class="action" aria-expanded="false" aria-controls="arrange">Chords and swing</button>
             <button id="share" type="button" class="action">Copy link</button>
+            <button id="save" type="button" class="action">☆ Save</button>
           </span>
         </div>
         <div id="melody" class="melody" hidden>
@@ -137,10 +139,16 @@
 
       <div class="submit">
         <button id="make" type="submit" class="make">Make a song</button>
+        <button id="surprise" type="button" class="surprise">Surprise me</button>
         <label id="keep-field" class="check" hidden><input id="keep" type="checkbox"> Keep this melody and only change the style, key, tempo, length or sections</label>
       </div>
       <p id="status" role="status"></p>
     </form>
+
+    <section id="saved" class="recent saved" hidden>
+      <h2>Saved songs</h2>
+      <ul id="saved-list"></ul>
+    </section>
 
     <section id="recent" class="recent" hidden>
       <h2>Songs from this visit</h2>

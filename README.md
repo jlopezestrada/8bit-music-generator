@@ -44,6 +44,10 @@ The buttons under **Instruments** switch each instrument on and off, for example
 
 The address of the page always brings back the song on screen, with the same instruments and your changes to the melody.
 
+**Surprise me** makes a song in any style and sound. **Save** keeps a song in the list of saved songs, which stays in your browser for the next visits.
+
+**Radio** plays new songs one after another, without end, with the animations. Choose the styles and sounds that can play, or a group such as **To relax**, and leave it on while you study or draw. You can save the songs that you like, or open them in the player.
+
 **Your melody** makes a song from a tune that you have in mind. Hum it to the microphone, or play it on the piano of the page with the mouse, your fingers or the letters of your keyboard. You hear a bar of clicks first, to give you the tempo. The generator then finds the key, moves each note to the beat, chooses the chords, and adds the bass, the harmony and the drums of the style that you choose. In the player you can correct any note, and everything else works too: the other styles and sounds, longer pieces and videos. On your computer, the microphone only works at the address `localhost` or `127.0.0.1`.
 
 **Soundtrack** makes all the music of a game at once: ten songs for the title screen, the town, the open field, the shop, the dungeon, the battle, the boss, a goodbye, the victory and the credits. A main theme returns in several of them with another character, and all of them share a key. Listen to each one, ask for **Another melody** where you want it, or press **Edit** to open it in the player. **Get everything** downloads a ZIP with the songs, jingles and sound effects, and a list that says which songs are loops.

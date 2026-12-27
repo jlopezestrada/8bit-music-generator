@@ -2,6 +2,7 @@
 // use an audio element, which does not need to hold the whole song in memory.
 
 export class Player {
+  onEnd = () => {}; // to call when a song that does not repeat ends
   #audio = new Audio();
   #context;
   #buffer;
@@ -10,6 +11,10 @@ export class Player {
   #pausedAt = 0;
   #loop = true;
   #url;
+
+  constructor() {
+    this.#audio.addEventListener("ended", () => this.onEnd());
+  }
 
   async load(blob, { gapless, loop }) {
     this.pause();
@@ -102,6 +107,7 @@ export class Player {
       if (this.#source !== source) return;
       this.#source = undefined;
       this.#pausedAt = 0;
+      this.onEnd();
     };
     source.start(0, offset);
     this.#source = source;
